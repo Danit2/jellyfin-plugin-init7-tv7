@@ -20,7 +20,7 @@ public sealed class TsLayoutOptions
     public bool RemoveAudioDescription { get; set; }
 
     /// <summary>Gets or sets a value indicating whether DVB subtitles and teletext are kept.</summary>
-    public bool KeepSubtitles { get; set; } = true;
+    public bool KeepSubtitles { get; set; }
 }
 
 /// <summary>

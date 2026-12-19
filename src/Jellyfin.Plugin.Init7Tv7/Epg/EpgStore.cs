@@ -22,7 +22,7 @@ public sealed class EpgStore
     private readonly ILogger<EpgStore> _logger;
     private readonly SemaphoreSlim _loadLock = new(1, 1);
     private readonly object _dataLock = new();
-    private readonly Dictionary<long, EpgProgram> _byPk = new();
+    private readonly Dictionary<string, EpgProgram> _byPk = new(StringComparer.Ordinal);
     private readonly Dictionary<DateTime, DateTime> _blocks = new();
     private Dictionary<string, List<EpgProgram>> _byKey = new(StringComparer.Ordinal);
     private bool _indexDirty = true;
@@ -127,6 +127,8 @@ public sealed class EpgStore
         await _loadLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            int loaded = 0;
+            int received = 0;
             foreach (var block in needed)
             {
                 if (IsFresh(block, DateTime.UtcNow))
@@ -134,10 +136,30 @@ public sealed class EpgStore
                     continue;
                 }
 
-                await LoadBlockAsync(block, cancellationToken).ConfigureAwait(false);
+                received += await LoadBlockAsync(block, cancellationToken).ConfigureAwait(false);
+                loaded++;
             }
 
             Trim();
+            if (loaded > 0)
+            {
+                int programmes;
+                int channels;
+                lock (_dataLock)
+                {
+                    programmes = _byPk.Count;
+                    channels = _byPk.Values.Select(p => p.Key).Distinct(StringComparer.Ordinal).Count();
+                }
+
+                if (received == 0)
+                {
+                    _logger.LogWarning("Init7 TV7: the guide API returned no usable programmes for {Blocks} blocks; is TV7 allowed for this connection?", loaded);
+                }
+                else
+                {
+                    _logger.LogInformation("Init7 TV7: guide updated, {Programmes} programmes for {Channels} channels", programmes, channels);
+                }
+            }
         }
         finally
         {
@@ -166,7 +188,7 @@ public sealed class EpgStore
         }
     }
 
-    private async Task LoadBlockAsync(DateTime block, CancellationToken cancellationToken)
+    private async Task<int> LoadBlockAsync(DateTime block, CancellationToken cancellationToken)
     {
         var blockEnd = block + BlockLength;
         List<ApiEpgItem> items;
@@ -177,10 +199,11 @@ public sealed class EpgStore
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Init7 TV7: guide block {Block:u} could not be loaded", block);
-            return;
+            return 0;
         }
 
-        var fresh = new Dictionary<long, EpgProgram>();
+        var fresh = new Dictionary<string, EpgProgram>(StringComparer.Ordinal);
+        int unusable = 0;
         foreach (var item in items)
         {
             var program = EpgProgram.FromApi(item);
@@ -188,6 +211,15 @@ public sealed class EpgStore
             {
                 fresh[program.Pk] = program;
             }
+            else
+            {
+                unusable++;
+            }
+        }
+
+        if (unusable > 0 && fresh.Count == 0)
+        {
+            _logger.LogWarning("Init7 TV7: none of the {Count} programmes of guide block {Block:u} has a channel address and times", unusable, block);
         }
 
         lock (_dataLock)
@@ -216,6 +248,7 @@ public sealed class EpgStore
 
         _lastLoadUtc = DateTime.UtcNow;
         _logger.LogDebug("Init7 TV7: guide block {Block:u} loaded ({Count} programmes)", block, fresh.Count);
+        return fresh.Count;
     }
 
     private void Trim()

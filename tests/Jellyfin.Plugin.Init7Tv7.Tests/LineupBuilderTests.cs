@@ -18,8 +18,8 @@ public class LineupBuilderTests
 
     private static readonly List<ApiChannel> Api = new()
     {
-        new ApiChannel { Pk = 1, Name = "SRF 1 HD", Src = "udp://@233.50.230.80:5000", Logo = "https://api/srf1.png", Hd = true, Language = "de" },
-        new ApiChannel { Pk = 2, Name = "Only API", Src = "udp://@233.50.230.99:5000", Language = "de" },
+        new ApiChannel { Pk = "1", Name = "SRF 1 HD", Src = "udp://@233.50.230.80:5000", Logo = "https://api/srf1.png", Hd = true, Language = "de" },
+        new ApiChannel { Pk = "2", Name = "Only API", Src = "udp://@233.50.230.99:5000", Language = "de" },
     };
 
     [Fact]

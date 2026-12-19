@@ -45,7 +45,7 @@ public static class TunerSettings
                     AccessibilityAudioLast = config.AccessibilityAudioLast,
                     PreferSurroundAudio = config.PreferSurroundAudio,
                     RemoveAudioDescription = config.RemoveAudioDescription,
-                    KeepSubtitles = config.KeepSubtitles,
+                    KeepSubtitles = config.KeepSubtitlesInRecordings,
                 },
             },
         };

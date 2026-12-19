@@ -43,7 +43,8 @@ public class TsStreamProcessorTests
     [Fact]
     public void PmtListsOnlyKeptStreamsInOutputOrder()
     {
-        var (sink, processor) = Run(TsTestStream.Typical(20));
+        var options = new TsProcessorOptions { Layout = new TsLayoutOptions { KeepSubtitles = true } };
+        var (sink, processor) = Run(TsTestStream.Typical(20), options);
         var pmt = sink.FirstPmt();
 
         Assert.NotNull(pmt);

@@ -37,7 +37,7 @@ public static class ProgramMapper
 
         var info = new ProgramInfo
         {
-            Id = "init7_" + program.Pk.ToString(CultureInfo.InvariantCulture),
+            Id = "init7_" + program.Pk,
             ChannelId = channelId,
             Name = title,
             EpisodeTitle = program.SubTitle,

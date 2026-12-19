@@ -66,9 +66,16 @@ public sealed class LiveTvSetupService : IHostedService
                 {
                     await Task.Delay(TimeSpan.FromSeconds(5), _stopping.Token).ConfigureAwait(false);
                     await _catalog.GetChannelsAsync(false, _stopping.Token).ConfigureAwait(false);
+
+                    // After an update the guide is reloaded once, so fixes to it show without waiting for the daily refresh.
+                    bool updated = MarkVersionStarted();
                     if (Plugin.Instance?.Configuration.AutoSetup ?? true)
                     {
-                        await EnsureSetupAsync(false, _stopping.Token).ConfigureAwait(false);
+                        await EnsureSetupAsync(updated, _stopping.Token).ConfigureAwait(false);
+                    }
+                    else if (updated)
+                    {
+                        QueueGuideRefresh();
                     }
                 }
                 catch (OperationCanceledException)
@@ -81,6 +88,30 @@ public sealed class LiveTvSetupService : IHostedService
             },
             CancellationToken.None);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Remembers the running plugin version.
+    /// </summary>
+    /// <returns>True if this version runs for the first time.</returns>
+    private bool MarkVersionStarted()
+    {
+        var plugin = Plugin.Instance;
+        if (plugin is null)
+        {
+            return false;
+        }
+
+        var version = typeof(LiveTvSetupService).Assembly.GetName().Version?.ToString() ?? string.Empty;
+        if (string.Equals(plugin.Configuration.LastStartedVersion, version, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        _logger.LogInformation("Init7 TV7: version {Version} started for the first time, the guide will be reloaded", version);
+        plugin.Configuration.LastStartedVersion = version;
+        plugin.SaveConfiguration();
+        return true;
     }
 
     /// <inheritdoc />

@@ -34,7 +34,7 @@ Ein Jellyfin-Plugin, das **Init7 TV7 direkt per Multicast** in Live TV bringt: o
 1. In Jellyfin: **Dashboard → Plugins → Repositories → +**
 2. Name: `Init7 TV7`, URL:
    ```
-   https://raw.githubusercontent.com/<GITHUB-NAME>/<REPO-NAME>/main/manifest.json
+   https://raw.githubusercontent.com/Danit2/jellyfin-plugin-init7-tv7/main/manifest.json
    ```
 3. Unter **Katalog** das Plugin **Init7 TV7** installieren und Jellyfin neu starten.
 
@@ -43,7 +43,7 @@ Die `manifest.json` füllt der Release-Workflow selbst, siehe [Entwicklung](#ent
 ### Manuell
 
 1. Die Zip-Datei aus den [Releases](../../releases) herunterladen.
-2. In den Plugin-Ordner von Jellyfin entpacken, z. B. `/config/plugins/Init7 TV7_1.0.0.0/`.
+2. In den Plugin-Ordner von Jellyfin entpacken, z. B. `/config/plugins/Init7 TV7_1.0.1.0/`.
 3. Jellyfin neu starten.
 
 ## Einrichtung
@@ -59,7 +59,7 @@ Danach:
 ### Empfohlene Einstellungen (Beispiel TrueNAS mit NVIDIA-GPU)
 
 - **Dashboard → Wiedergabe → Transkodierung**: Hardwarebeschleunigung NVENC, Hardware-Dekodierung für H.264, HEVC und MPEG-2 einschalten, HEVC-Kodierung erlauben. Als Deinterlacing-Methode BWDIF wählen und die Bildrate beim Deinterlacing verdoppeln. Dann bleiben 50-Hz-Sendungen flüssig.
-- **Socket-Puffer des Hosts vergrössern**: Unter TrueNAS → System → Advanced → Sysctl den Eintrag `net.core.rmem_max` = `16777216` anlegen. Ob er wirkt, zeigt die Spalte „Puffer“ auf der Statusseite.
+- **Socket-Puffer des Hosts vergrössern**: Unter TrueNAS → System → Advanced Settings → Sysctl → Add den Eintrag `net.core.rmem_max` mit dem Wert `16777216` anlegen (aktiviert), danach die Jellyfin-App neu starten. Ob er wirkt, zeigt die Spalte „Puffer“ auf der Statusseite.
 - **Unterwegs**: Im Jellyfin-Client die Qualität fest auf etwa 8 Mbit/s stellen. Mit HEVC reicht das für 1080p50.
 
 ## Einstellungen
@@ -78,7 +78,7 @@ Danach:
 | Ton | Audiodeskription und klare Sprache nach hinten | an | Normale Spur bleibt Standard |
 | Ton | Dolby Digital 5.1 vor Stereo | aus | |
 | Ton | Audiodeskription entfernen | aus | |
-| Ton | Untertitel und Videotext behalten | an | DVB-Untertitel und Videotext |
+| Ton | Untertitel und Videotext in Aufnahmen behalten | aus | Beim Live-Schauen kann Jellyfin sie nicht anzeigen, dort werden sie nie angeboten |
 | Wiedergabe | Direktwiedergabe | an | Geräte, die MPEG-TS können, bekommen den Stream unverändert |
 | Wiedergabe | Direct Stream (Remux) | aus | Aus: Jellyfin nutzt HLS und kopiert trotzdem, wenn möglich |
 | Wiedergabe | fMP4-HLS | an | Nötig für HEVC an Geräte |
@@ -115,6 +115,8 @@ Pro Multicast-Gruppe gibt es genau einen Empfänger, egal wie viele Geräte zusc
 - **Verluste > 0** auf der Statusseite: Pakete kommen schon beschädigt oder unvollständig an. Prüfe den Socket-Puffer (`net.core.rmem_max`), WLAN statt Kabel oder Switches ohne IGMP-Snooping.
 - **Sprünge > 0**: Ein Leser, meist ffmpeg, war länger als die Puffergrösse zu langsam und wurde zum neuesten Keyframe vorgesetzt. Die Hardware-Transkodierung prüfen oder den Puffer vergrössern.
 - **Falsche Tonspur oder falsches Bildformat** nach einer Senderänderung: **Stream-Informationen löschen** drücken.
+- **Programmführer leer**: Im Log nach `Init7 TV7: guide updated, … programmes` suchen. Steht dort eine Warnung zu `epg/`, kann der Server die Init7-API nicht richtig lesen. Danach auf der Einstellungsseite **Sender und Programm neu laden** drücken.
+- **Wiedergabe bricht sofort ab** mit `has no subtitle cache` im Log: Das betraf Version 1.0.0, als Videotext als Untertitel angeboten wurde. Ab 1.0.1 werden beim Live-Schauen keine Untertitel mehr angeboten.
 - Log-Einträge des Plugins beginnen mit `Init7 TV7:`.
 
 ## Entwicklung
@@ -122,14 +124,14 @@ Pro Multicast-Gruppe gibt es genau einen Empfänger, egal wie viele Geräte zusc
 ```bash
 dotnet build
 dotnet test
-python3 scripts/package.py --version 1.0.0   # baut dist/init7-tv7_1.0.0.0.zip
+python3 scripts/package.py --version 1.0.1   # baut dist/init7-tv7_1.0.1.0.zip
 ```
 
 **Release**: Den Eintrag in `CHANGELOG.md` ergänzen und einen Tag pushen:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 Der Workflow `Release` testet und baut dann das Plugin, hängt die Zip an das GitHub-Release und trägt die Version in `manifest.json` ein. Jellyfin findet sie darüber im Katalog. Ist der Hauptzweig geschützt, braucht der Workflow das Recht, `manifest.json` dorthin zu pushen.

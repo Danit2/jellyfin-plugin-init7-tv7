@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Common.Net;
@@ -21,11 +21,7 @@ public sealed class Init7ApiClient
     private const int MaxParallelRequests = 4;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        NumberHandling = JsonNumberHandling.AllowReadingFromString,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = LenientJson.CreateOptions();
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<Init7ApiClient> _logger;
@@ -183,28 +179,56 @@ public sealed class Init7ApiClient
     {
         using var doc = await GetJsonDocumentAsync(url, cancellationToken).ConfigureAwait(false);
         var root = doc.RootElement;
-        int count = root.TryGetProperty("count", out var c) && c.TryGetInt32(out int n) ? n : 0;
-        var items = new List<T>();
-        if (root.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array)
+        JsonElement results;
+        int count;
+        if (root.ValueKind == JsonValueKind.Array)
         {
-            foreach (var element in results.EnumerateArray())
+            results = root;
+            count = root.GetArrayLength();
+        }
+        else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("results", out results) && results.ValueKind == JsonValueKind.Array)
+        {
+            count = root.TryGetProperty("count", out var c) && c.TryGetInt32(out int n) ? n : results.GetArrayLength();
+        }
+        else
+        {
+            throw new InvalidDataException("Unexpected answer from the Init7 API (no result list): " + Shorten(root.GetRawText()));
+        }
+
+        var items = new List<T>();
+        int skipped = 0;
+        string? firstError = null;
+        foreach (var element in results.EnumerateArray())
+        {
+            try
             {
-                try
+                var item = element.Deserialize<T>(JsonOptions);
+                if (item is not null)
                 {
-                    var item = element.Deserialize<T>(JsonOptions);
-                    if (item is not null)
-                    {
-                        items.Add(item);
-                    }
+                    items.Add(item);
                 }
-                catch (JsonException ex)
-                {
-                    _logger.LogDebug(ex, "Init7 TV7: skipped an entry that could not be read");
-                }
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or NotSupportedException)
+            {
+                skipped++;
+                firstError ??= ex.Message + " / " + Shorten(element.GetRawText());
             }
         }
 
+        if (skipped > 0)
+        {
+            _logger.LogWarning("Init7 TV7: {Skipped} of {Total} entries of {Path} could not be read, e.g. {Error}", skipped, skipped + items.Count, PathOf(url), firstError);
+        }
+
         return (count, items);
+    }
+
+    private static string Shorten(string text) => text.Length <= 300 ? text : text[..300] + "…";
+
+    private static string PathOf(string url)
+    {
+        int q = url.IndexOf('?', StringComparison.Ordinal);
+        return q < 0 ? url : url[..q];
     }
 
     private async Task<JsonDocument> GetJsonDocumentAsync(string url, CancellationToken cancellationToken)

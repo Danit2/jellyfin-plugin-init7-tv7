@@ -1,9 +1,9 @@
 <Project>
   <PropertyGroup>
     <!-- Version of the plugin. The release workflow sets it from the Git tag (v1.2.3 -> 1.2.3). -->
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
 
     <!-- Jellyfin packages to compile against. 12.0.0 keeps the plugin loadable on every Jellyfin 12.x. -->
     <JellyfinVersion>12.0.0</JellyfinVersion>

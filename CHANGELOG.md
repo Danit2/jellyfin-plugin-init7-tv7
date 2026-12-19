@@ -5,6 +5,19 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-19
+
+### Behoben
+
+- Programmführer blieb leer: Init7 liefert die IDs von Sendern und Sendungen als UUID, das Plugin erwartete Zahlen und verwarf deshalb jeden Eintrag. IDs werden jetzt als Text gelesen.
+- Wiedergabe brach mit einem Player-Fehler ab, bevor ein Bild kam: Jellyfin bot Videotext als Untertitel an und scheiterte beim Live-Stream daran („has no subtitle cache“). Beim Live-Schauen werden nur noch Bild und Ton gemeldet.
+
+### Geändert
+
+- Die Init7-API wird nachsichtig gelesen: Ein Feld mit unerwartetem Typ macht nur dieses Feld leer, statt den ganzen Eintrag zu verwerfen. Werden trotzdem Einträge übersprungen, steht eine Warnung mit Beispiel im Log.
+- Nach jedem Laden des Programmführers steht die Zahl der Sendungen und Sender im Log (`guide updated`), bei einer leeren Antwort eine Warnung.
+- Die Einstellung „Untertitel und Videotext behalten“ heisst jetzt „… in Aufnahmen behalten“ und ist standardmässig aus.
+
 ## [1.0.0] - 2026-12-19
 
 ### Hinzugefügt
@@ -22,5 +35,6 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 - Einstellungsseite auf Deutsch mit Status: Init7-Freigabe, Sender, Programmführer und aktive Sender mit Bitrate, Format, Verlusten und Startzeit.
 - GitHub-Workflows für Build/Test und Releases mit automatisch gepflegter `manifest.json` als Jellyfin-Plugin-Repository.
 
-[Unreleased]: ../../compare/v1.0.0...HEAD
+[Unreleased]: ../../compare/v1.0.1...HEAD
+[1.0.1]: ../../compare/v1.0.0...v1.0.1
 [1.0.0]: ../../releases/tag/v1.0.0

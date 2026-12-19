@@ -12,6 +12,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether the tuner and guide entries are added to Live TV automatically.</summary>
     public bool AutoSetup { get; set; } = true;
 
+    /// <summary>Gets or sets the plugin version that ran last; a new version reloads the guide once.</summary>
+    public string? LastStartedVersion { get; set; }
+
     // ---- Sources ----
 
     /// <summary>Gets or sets the Init7 TV API base URL (an API proxy can be entered here).</summary>
@@ -71,8 +74,11 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether audio description tracks are removed.</summary>
     public bool RemoveAudioDescription { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether DVB subtitles and teletext are kept.</summary>
-    public bool KeepSubtitles { get; set; } = true;
+    /// <summary>
+    /// Gets or sets a value indicating whether DVB subtitles and teletext are kept in the stream, for recordings.
+    /// Jellyfin cannot show them during live playback, so they are never offered there.
+    /// </summary>
+    public bool KeepSubtitlesInRecordings { get; set; }
 
     // ---- Playback ----
 

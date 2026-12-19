@@ -264,11 +264,22 @@ public sealed class MediaInfoService
     private static bool IsRealLanguage(string code)
         => code.Length == 3 && code is not ("und" or "mis" or "mul" or "zxx" or "nar" or "qaa" or "qks" or "qad" or "orj");
 
+    /// <summary>
+    /// Keeps only video and audio. Jellyfin cannot extract DVB subtitles or teletext from a live stream
+    /// and fails the playback when a client selects one, so they are not offered. They come last in the
+    /// stream layout, so the indexes of the remaining streams stay valid.
+    /// </summary>
+    /// <param name="streams">The probed streams.</param>
+    /// <returns>The streams to report.</returns>
+    public static List<MediaStream> ForLiveTv(IEnumerable<MediaStream> streams)
+        => streams.Where(s => s.Type is MediaStreamType.Video or MediaStreamType.Audio).OrderBy(s => s.Index).ToList();
+
     private static List<MediaStream>? Deserialize(string json)
     {
         try
         {
-            return JsonSerializer.Deserialize<List<MediaStream>>(json, JsonOptions);
+            var streams = JsonSerializer.Deserialize<List<MediaStream>>(json, JsonOptions);
+            return streams is null ? null : ForLiveTv(streams);
         }
         catch (JsonException)
         {
@@ -334,6 +345,7 @@ public sealed class MediaInfoService
                 return null;
             }
 
+            streams = ForLiveTv(streams);
             Label(streams, layout);
 
             int? total = bitrate > 0 ? (int)Math.Min(bitrate, int.MaxValue) : info.Bitrate;

@@ -138,9 +138,10 @@
                         </div>
                         <div class="checkboxContainer">
                             <label class="emby-checkbox-label">
-                                <input id="KeepSubtitles" type="checkbox" is="emby-checkbox" />
-                                <span>DVB-Untertitel und Videotext behalten</span>
+                                <input id="KeepSubtitlesInRecordings" type="checkbox" is="emby-checkbox" />
+                                <span>DVB-Untertitel und Videotext in Aufnahmen behalten</span>
                             </label>
+                            <div class="fieldDescription checkboxFieldDescription">Beim Live-Schauen kann Jellyfin sie nicht anzeigen, dort werden sie nie angeboten.</div>
                         </div>
                     </div>
 
@@ -237,7 +238,7 @@
             (function () {
                 var pluginId = '54cf7b09-6327-4a53-8236-6604ed171d89';
                 var page = document.querySelector('#Init7Tv7ConfigPage');
-                var checkboxes = ['AutoSetup', 'StartAtKeyframe', 'AccessibilityAudioLast', 'PreferSurroundAudio', 'RemoveAudioDescription', 'KeepSubtitles', 'AllowDirectPlay', 'AllowDirectStream', 'AllowFmp4', 'AllProgramsAsSeries', 'ExtendedDescriptions'];
+                var checkboxes = ['AutoSetup', 'StartAtKeyframe', 'AccessibilityAudioLast', 'PreferSurroundAudio', 'RemoveAudioDescription', 'KeepSubtitlesInRecordings', 'AllowDirectPlay', 'AllowDirectStream', 'AllowFmp4', 'AllProgramsAsSeries', 'ExtendedDescriptions'];
                 var integers = ['SocketBufferMegabytes', 'RingBufferMegabytes', 'KeepAliveSeconds', 'MaxWarmChannels', 'RejoinAfterSeconds', 'StartTimeoutMs', 'AnalyzeDurationMs', 'ProbeCacheHours', 'FallbackBitrateMbit', 'EpgDays'];
                 var decimals = ['ProbeSeconds'];
                 var texts = ['FhdMode', 'LanguageOrder', 'HiddenGroups', 'MulticastInterface', 'ApiBaseUrl', 'M3uUrl', 'FhdM3uUrl'];

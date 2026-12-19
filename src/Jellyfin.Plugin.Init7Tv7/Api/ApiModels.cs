@@ -38,9 +38,9 @@ public sealed class AllowedResponse
 /// </summary>
 public sealed class ApiChannel
 {
-    /// <summary>Gets or sets the primary key.</summary>
+    /// <summary>Gets or sets the primary key (a UUID; numbers are read as text too).</summary>
     [JsonPropertyName("pk")]
-    public long Pk { get; set; }
+    public string? Pk { get; set; }
 
     /// <summary>Gets or sets the name.</summary>
     [JsonPropertyName("name")]
@@ -112,9 +112,9 @@ public sealed class ApiCredit
 /// </summary>
 public sealed class ApiEpgItem
 {
-    /// <summary>Gets or sets the primary key.</summary>
+    /// <summary>Gets or sets the primary key (a UUID; numbers are read as text too).</summary>
     [JsonPropertyName("pk")]
-    public long Pk { get; set; }
+    public string? Pk { get; set; }
 
     /// <summary>Gets or sets the time slot.</summary>
     [JsonPropertyName("timeslot")]

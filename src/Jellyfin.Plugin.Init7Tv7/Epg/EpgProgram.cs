@@ -13,8 +13,8 @@ namespace Jellyfin.Plugin.Init7Tv7.Epg;
 /// </summary>
 public sealed class EpgProgram
 {
-    /// <summary>Gets or sets the Init7 primary key.</summary>
-    public long Pk { get; set; }
+    /// <summary>Gets or sets the Init7 primary key (a UUID).</summary>
+    public string Pk { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the channel key (multicast address).</summary>
     public string Key { get; set; } = string.Empty;
@@ -71,32 +71,27 @@ public sealed class EpgProgram
         string? rating = null;
         if (string.Equals(item.RatingSystem, "age", StringComparison.OrdinalIgnoreCase) && item.Rating is { } r)
         {
-            rating = r.ValueKind switch
-            {
-                JsonValueKind.String => r.GetString(),
-                JsonValueKind.Number => r.GetRawText(),
-                _ => null,
-            };
+            rating = LenientJson.AsText(r);
         }
 
         int? year = null;
         if (item.Date is { } d)
         {
-            var text = d.ValueKind switch
-            {
-                JsonValueKind.String => d.GetString(),
-                JsonValueKind.Number => d.GetRawText(),
-                _ => null,
-            };
+            var text = LenientJson.AsText(d);
             if (text is { Length: >= 4 } && int.TryParse(text.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int y) && y is > 1900 and < 2200)
             {
                 year = y;
             }
         }
 
+        // Without a primary key the channel and start time identify the programme.
+        var pk = string.IsNullOrWhiteSpace(item.Pk)
+            ? key + "@" + start.Ticks.ToString(CultureInfo.InvariantCulture)
+            : item.Pk.Trim();
+
         return new EpgProgram
         {
-            Pk = item.Pk,
+            Pk = pk,
             Key = key,
             StartUtc = start,
             EndUtc = end,
