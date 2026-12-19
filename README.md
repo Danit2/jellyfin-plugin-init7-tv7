@@ -17,7 +17,7 @@ Ein Jellyfin-Plugin, das **Init7 TV7 direkt per Multicast** in Live TV bringt: o
 - **Tonspuren mit klaren Namen**: Audiodeskription und klare Sprache werden aus den DVB-Deskriptoren erkannt, benannt und ans Ende gestellt. Die normale Spur ist Standard. Alle Tonspuren sind in Jellyfin wählbar.
 - **Schnelle Stream-Infos**: Statt Jellyfins Live-Probe, die erst 3 Sekunden wartet und nur eine Tonspur behält, liest das Plugin eine kurze, saubere Probe. Das Ergebnis wird pro Sender gespeichert, spätere Starts brauchen gar keine Probe mehr. Ändert ein Sender Bildformat oder Tonspuren, wird automatisch neu gelesen.
 - **Echte Bitrate** statt pauschal 20 Mbit/s. Damit entscheidet Jellyfin richtig zwischen Direktwiedergabe und Transkodieren.
-- **Programmführer direkt aus der Init7-API**, ohne XMLTV: Titel, Episodentitel, Beschreibung, Bilder, Staffel und Folge, Kategorien, Altersfreigabe, Regie und Besetzung.
+- **Programmführer direkt aus der Init7-API**, ohne XMLTV: Titel, Episodentitel, Beschreibung, Staffel und Folge, Kategorien, Altersfreigabe, Regie und Besetzung. Bilder auf Wunsch aus einer zusätzlichen XMLTV-Quelle.
 - **Jede Sendung als Serie aufnehmbar**, auch Tagesschau oder 10vor10, obwohl Init7 dort keine Folgennummern liefert.
 - **Aufnahmen** als unveränderte `.ts`-Datei über den DVR von Jellyfin, inklusive Serienaufnahmen, Vor- und Nachlauf.
 - **Statusseite** in den Plugin-Einstellungen: Init7-Freigabe, Sender, Programmführer und pro aktivem Sender Bitrate, Format, Paketverluste, Startzeit und wirksamer Socket-Puffer.
@@ -104,8 +104,20 @@ Das Update von 1.0.1 auf 1.0.2 braucht noch einen Neustart von Hand, weil 1.0.1 
 | Programm | Tage im Voraus | 4 | |
 | Programm | Jede Sendung als Serie aufnehmbar | an | |
 | Programm | Regie, Besetzung, Land in der Beschreibung | an | |
-| Programm | Bilder zu den Sendungen | an | Bilder, die Init7 zu einer Sendung liefert |
+| Programm | Bilder zu den Sendungen | an | Ein- und ausschalten der Bilder |
+| Programm | Bilder aus einer XMLTV-Quelle | leer | Adresse oder voller Pfad einer XMLTV-Datei (auch `.gz`), siehe [Bilder im Programmführer](#bilder-im-programmführer) |
 | Einrichtung | Nach einem Plugin-Update automatisch neu starten | an | Nur wenn nichts läuft, siehe [Updates und Neustart](#updates-und-neustart) |
+
+## Bilder im Programmführer
+
+Die Init7-API liefert zu den Sendungen keine Bilder. Wer Bilder möchte, trägt unter **Bilder aus einer XMLTV-Quelle** eine XMLTV-Datei mit den gleichen Sendern ein, als Adresse (`https://…/epg.xml.gz`) oder als vollen Pfad im Container. Das Plugin übernimmt daraus nur die Bilder, alles andere bleibt aus der Init7-API.
+
+- Die Sender werden über den Init7-Namen (z. B. `srf1`), die Logo-Datei oder den Sendernamen zugeordnet.
+- Eine Sendung bekommt ein Bild, wenn in der Datei auf dem gleichen Sender eine Sendung mit gleichem Titel höchstens 10 Minuten daneben beginnt, oder ohne gleichen Titel höchstens 2 Minuten daneben.
+- Die Datei wird alle 12 Stunden neu geladen. Nach dem Speichern einer neuen Quelle aktualisiert das Plugin den Programmführer gleich selbst.
+- Unter **Status** steht „Bilder“ mit der Zahl der Sendungen und Sender oder mit der Fehlermeldung.
+
+Jellyfin lädt die Bilder der Sendungen der nächsten zwei Tage in seinen Cache. Das braucht etwas Speicherplatz und Bandbreite.
 
 ## So funktioniert es
 

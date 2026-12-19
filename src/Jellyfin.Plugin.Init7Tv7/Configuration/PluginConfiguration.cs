@@ -128,4 +128,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets a value indicating whether the guide shows the pictures Init7 provides for programmes.</summary>
     public bool ProgramImages { get; set; } = true;
+
+    /// <summary>Gets or sets an optional XMLTV source (URL or file path, plain or gzip) for programme pictures; Init7 itself provides none.</summary>
+    public string PictureXmltvUrl { get; set; } = string.Empty;
 }

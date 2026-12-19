@@ -32,6 +32,9 @@ public sealed class Init7Channel
     /// <summary>Gets or sets the tvg-name used to match Full HD versions.</summary>
     public string TvgName { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets Init7's canonical channel name (for example "srf1"), used by XMLTV files as channel ID.</summary>
+    public string CanonicalName { get; set; } = string.Empty;
+
     /// <summary>Gets or sets a value indicating whether the stream is the Full HD (HEVC) version.</summary>
     public bool IsFhd { get; set; }
 

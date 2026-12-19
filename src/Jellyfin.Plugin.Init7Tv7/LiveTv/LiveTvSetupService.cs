@@ -3,10 +3,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Init7Tv7.Catalog;
+using Jellyfin.Plugin.Init7Tv7.Configuration;
+using Jellyfin.Plugin.Init7Tv7.Epg;
 using Jellyfin.Plugin.Init7Tv7.Streaming;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.LiveTv;
 using MediaBrowser.Model.LiveTv;
+using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -27,9 +30,11 @@ public sealed class LiveTvSetupService : IHostedService
     private readonly ITaskManager _taskManager;
     private readonly ChannelCatalog _catalog;
     private readonly ReceiverManager _receivers;
+    private readonly PictureStore _pictures;
     private readonly ILogger<LiveTvSetupService> _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly CancellationTokenSource _stopping = new();
+    private string? _pictureSettings;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LiveTvSetupService"/> class.
@@ -39,6 +44,7 @@ public sealed class LiveTvSetupService : IHostedService
     /// <param name="taskManager">The task manager.</param>
     /// <param name="catalog">The channel catalog.</param>
     /// <param name="receivers">The receiver manager.</param>
+    /// <param name="pictures">The programme pictures.</param>
     /// <param name="logger">The logger.</param>
     public LiveTvSetupService(
         ITunerHostManager tunerHostManager,
@@ -46,6 +52,7 @@ public sealed class LiveTvSetupService : IHostedService
         ITaskManager taskManager,
         ChannelCatalog catalog,
         ReceiverManager receivers,
+        PictureStore pictures,
         ILogger<LiveTvSetupService> logger)
     {
         _tunerHostManager = tunerHostManager;
@@ -53,12 +60,20 @@ public sealed class LiveTvSetupService : IHostedService
         _taskManager = taskManager;
         _catalog = catalog;
         _receivers = receivers;
+        _pictures = pictures;
         _logger = logger;
     }
 
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        var plugin = Plugin.Instance;
+        if (plugin is not null)
+        {
+            _pictureSettings = PictureSettings(plugin.Configuration);
+            plugin.ConfigurationChanged += OnConfigurationChanged;
+        }
+
         _ = Task.Run(
             async () =>
             {
@@ -135,6 +150,11 @@ public sealed class LiveTvSetupService : IHostedService
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken)
     {
+        if (Plugin.Instance is { } plugin)
+        {
+            plugin.ConfigurationChanged -= OnConfigurationChanged;
+        }
+
         _stopping.Cancel();
         _receivers.StopAll();
         return Task.CompletedTask;
@@ -227,5 +247,30 @@ public sealed class LiveTvSetupService : IHostedService
         _taskManager.QueueScheduledTask(task.ScheduledTask, new TaskOptions());
         _logger.LogInformation("Init7 TV7: guide refresh queued");
         return true;
+    }
+
+    private static string PictureSettings(PluginConfiguration config)
+        => config.ProgramImages + "|" + (config.PictureXmltvUrl ?? string.Empty).Trim();
+
+    /// <summary>
+    /// Pictures only reach Jellyfin with a guide refresh, so a changed picture setting starts one.
+    /// </summary>
+    private void OnConfigurationChanged(object? sender, BasePluginConfiguration e)
+    {
+        if (e is not PluginConfiguration config)
+        {
+            return;
+        }
+
+        var settings = PictureSettings(config);
+        if (string.Equals(settings, _pictureSettings, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _pictureSettings = settings;
+        _pictures.Invalidate();
+        _logger.LogInformation("Init7 TV7: picture settings changed, the guide will be refreshed");
+        QueueGuideRefresh();
     }
 }

@@ -22,6 +22,7 @@ public sealed class Init7GuideProvider : IListingsProvider
 
     private readonly ChannelCatalog _catalog;
     private readonly EpgStore _epg;
+    private readonly PictureStore _pictures;
     private readonly ILogger<Init7GuideProvider> _logger;
 
     /// <summary>
@@ -29,11 +30,13 @@ public sealed class Init7GuideProvider : IListingsProvider
     /// </summary>
     /// <param name="catalog">The channel catalog.</param>
     /// <param name="epg">The guide store.</param>
+    /// <param name="pictures">The programme pictures from an optional XMLTV source.</param>
     /// <param name="logger">The logger.</param>
-    public Init7GuideProvider(ChannelCatalog catalog, EpgStore epg, ILogger<Init7GuideProvider> logger)
+    public Init7GuideProvider(ChannelCatalog catalog, EpgStore epg, PictureStore pictures, ILogger<Init7GuideProvider> logger)
     {
         _catalog = catalog;
         _epg = epg;
+        _pictures = pictures;
         _logger = logger;
     }
 
@@ -54,8 +57,20 @@ public sealed class Init7GuideProvider : IListingsProvider
 
         var config = Plugin.Instance?.Configuration;
         var programs = await _epg.GetProgramsAsync(channel.Key, startDateUtc, endDateUtc, cancellationToken).ConfigureAwait(false);
+        bool images = config?.ProgramImages ?? true;
+        if (images)
+        {
+            await _pictures.EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return programs
-            .Select(p => ProgramMapper.ToProgramInfo(p, channelId, config?.AllProgramsAsSeries ?? true, config?.ExtendedDescriptions ?? true, config?.ProgramImages ?? true))
+            .Select(p => ProgramMapper.ToProgramInfo(
+                p,
+                channelId,
+                config?.AllProgramsAsSeries ?? true,
+                config?.ExtendedDescriptions ?? true,
+                images,
+                images && p.ImageUrl is null ? _pictures.Find(p.Key, p.StartUtc, p.Title) : null))
             .ToList();
     }
 

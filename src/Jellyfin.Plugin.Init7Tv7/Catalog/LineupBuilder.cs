@@ -111,6 +111,7 @@ public static class LineupBuilder
                 Logo = FirstNonEmpty(e.Attr("tvg-logo"), api?.Logo),
                 Group = group.ToLowerInvariant(),
                 TvgName = e.Attr("tvg-name"),
+                CanonicalName = api?.CanonicalName ?? string.Empty,
                 IsHd = api?.Hd ?? name.Contains("HD", StringComparison.Ordinal),
                 IsRadio = group.Contains("radio", StringComparison.OrdinalIgnoreCase),
             });
@@ -137,6 +138,7 @@ public static class LineupBuilder
                 Logo = c.Logo,
                 Group = (c.Language ?? string.Empty).ToLowerInvariant(),
                 TvgName = c.CanonicalName ?? string.Empty,
+                CanonicalName = c.CanonicalName ?? string.Empty,
                 IsHd = c.Hd ?? false,
             });
         }
@@ -215,6 +217,7 @@ public static class LineupBuilder
                     Logo = c.Logo,
                     Group = c.Group,
                     TvgName = c.TvgName,
+                    CanonicalName = c.CanonicalName,
                     IsFhd = true,
                     IsHd = true,
                 });

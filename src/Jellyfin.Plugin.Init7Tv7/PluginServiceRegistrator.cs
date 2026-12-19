@@ -24,6 +24,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Init7ApiClient>();
         serviceCollection.AddSingleton<ChannelCatalog>();
         serviceCollection.AddSingleton<EpgStore>();
+        serviceCollection.AddSingleton<PictureStore>();
         serviceCollection.AddSingleton<ReceiverManager>();
         serviceCollection.AddSingleton<MediaInfoService>();
 

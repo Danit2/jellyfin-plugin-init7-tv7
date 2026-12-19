@@ -236,6 +236,11 @@
                                 <span>Bilder zu den Sendungen anzeigen</span>
                             </label>
                         </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="PictureXmltvUrl">Bilder aus einer XMLTV-Quelle (optional)</label>
+                            <input id="PictureXmltvUrl" type="text" is="emby-input" placeholder="https://… /tv7_epg.xml.gz" />
+                            <div class="fieldDescription">Init7 liefert im Programmführer keine Bilder. Hier lässt sich eine XMLTV-Datei der gleichen Sender angeben (Adresse oder voller Pfad, auch .gz). Das Plugin übernimmt daraus nur die Bilder und ordnet sie über Sender, Startzeit und Titel zu. Wird alle 12 Stunden neu geladen.</div>
+                        </div>
                     </div>
 
                     <div class="i7-section">
@@ -270,7 +275,7 @@
                 var checkboxes = ['AutoSetup', 'RestartWhenIdleAfterUpdate', 'StartAtKeyframe', 'AccessibilityAudioLast', 'PreferSurroundAudio', 'RemoveAudioDescription', 'KeepSubtitlesInRecordings', 'BridgeGaps', 'AllowDirectPlay', 'AllowDirectStream', 'AllowFmp4', 'AllProgramsAsSeries', 'ExtendedDescriptions', 'ProgramImages'];
                 var integers = ['SocketBufferMegabytes', 'RingBufferMegabytes', 'KeepAliveSeconds', 'MaxWarmChannels', 'RejoinAfterSeconds', 'StartTimeoutMs', 'AnalyzeDurationMs', 'ProbeCacheHours', 'FallbackBitrateMbit', 'EpgDays'];
                 var decimals = ['ProbeSeconds'];
-                var texts = ['FhdMode', 'LanguageOrder', 'HiddenGroups', 'MulticastInterface', 'ApiBaseUrl', 'M3uUrl', 'FhdM3uUrl'];
+                var texts = ['FhdMode', 'LanguageOrder', 'HiddenGroups', 'MulticastInterface', 'ApiBaseUrl', 'M3uUrl', 'FhdM3uUrl', 'PictureXmltvUrl'];
 
                 function el(id) { return page.querySelector('#' + id); }
 
@@ -339,6 +344,10 @@
                             '<span>Sender</span><span>' + esc(s.Channels) + ' (davon ' + esc(s.FhdChannels) + ' in Full HD), geladen ' + esc(formatDate(s.ChannelsLoadedUtc)) + '</span>' +
                             '<span>Programmführer</span><span>' + esc(s.GuidePrograms) + ' Sendungen, geladen ' + esc(formatDate(s.GuideLoadedUtc)) + '</span>' +
                             '<span>Gespeicherte Stream-Infos</span><span>' + esc(s.CachedMediaInfo) + '</span>' +
+                            (s.PictureSource
+                                ? '<span>Bilder</span><span>' + (s.PictureError ? '<span class="i7-bad">' + esc(s.PictureError) + '</span> ' : '') +
+                                    esc(s.PicturePrograms) + ' Sendungen auf ' + esc(s.PictureChannels) + ' Sendern, geladen ' + esc(formatDate(s.PicturesLoadedUtc)) + '</span>'
+                                : '') +
                             '<span>Plugin-Version</span><span>' + esc(s.Version) + (s.PendingVersion ? ' <span class="i7-bad">(' + esc(s.PendingVersion) + ' wartet auf Neustart)</span>' : '') + '</span>';
 
                         if (!s.Receivers || s.Receivers.length === 0) {

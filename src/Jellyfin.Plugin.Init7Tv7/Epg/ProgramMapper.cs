@@ -28,8 +28,9 @@ public static class ProgramMapper
     /// <param name="allProgramsAsSeries">Whether every non-movie programme gets a series ID.</param>
     /// <param name="extendedDescription">Whether credits and country are added to the description.</param>
     /// <param name="images">Whether the programme picture is passed on.</param>
+    /// <param name="fallbackImageUrl">A picture from another source, used if Init7 has none.</param>
     /// <returns>The program info.</returns>
-    public static ProgramInfo ToProgramInfo(EpgProgram program, string channelId, bool allProgramsAsSeries, bool extendedDescription, bool images = true)
+    public static ProgramInfo ToProgramInfo(EpgProgram program, string channelId, bool allProgramsAsSeries, bool extendedDescription, bool images = true, string? fallbackImageUrl = null)
     {
         var categories = program.Categories;
         bool movie = HasAny(categories, MovieWords) && !HasAny(categories, SeriesWords);
@@ -55,7 +56,7 @@ public static class ProgramMapper
             SeasonNumber = program.Episode?.Season,
             EpisodeNumber = program.Episode?.Episode,
             OfficialRating = program.Rating,
-            ImageUrl = images ? program.ImageUrl : null,
+            ImageUrl = images ? program.ImageUrl ?? fallbackImageUrl : null,
             ProductionYear = program.Year,
         };
 

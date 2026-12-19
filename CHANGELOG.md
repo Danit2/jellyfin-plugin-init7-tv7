@@ -12,7 +12,7 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 - Logo für das Plugin, im Katalog und in der Plugin-Liste von Jellyfin.
 - Hinweis nach einem Update: Jellyfin lädt eine neue Plugin-Version erst nach einem Neustart und zeigt das selbst nirgends an. Das Plugin meldet ein installiertes Update jetzt den angemeldeten Administratoren, schreibt eine Warnung ins Log und zeigt in den Einstellungen die installierte und die laufende Version mit dem Knopf „Jellyfin jetzt neu starten“.
 - Neue Einstellung „Nach einem Plugin-Update automatisch neu starten, sobald Jellyfin frei ist“ (Standard: an). Jellyfin startet erst neu, wenn drei Minuten lang nichts abgespielt oder aufgenommen wird, keine Aufnahme in den nächsten 10 Minuten ansteht und keine geplante Aufgabe läuft. Lädt Jellyfin die neue Version danach nicht, gibt es für sie keinen zweiten automatischen Neustart.
-- Bilder zu den Sendungen im Programmführer, sofern Init7 welche liefert (abschaltbar).
+- Bilder zu den Sendungen im Programmführer. Init7 liefert selbst keine, darum lassen sie sich aus einer zusätzlichen XMLTV-Quelle übernehmen (Adresse oder Datei, auch `.gz`). Das Plugin nimmt daraus nur die Bilder und ordnet sie über Sender, Startzeit und Titel den Init7-Sendungen zu. Die Quelle wird alle 12 Stunden neu geladen, eine geänderte Einstellung aktualisiert den Programmführer sofort. Die Statusseite zeigt, wie viele Sendungen und Sender ein Bild haben.
 - Die Statusseite zeigt die laufende Plugin-Version.
 
 ### Behoben

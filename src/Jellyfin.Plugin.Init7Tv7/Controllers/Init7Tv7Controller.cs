@@ -27,6 +27,7 @@ public class Init7Tv7Controller : ControllerBase
     private readonly Init7ApiClient _api;
     private readonly ChannelCatalog _catalog;
     private readonly EpgStore _epg;
+    private readonly PictureStore _pictures;
     private readonly ReceiverManager _receivers;
     private readonly MediaInfoService _mediaInfo;
     private readonly LiveTvSetupService _setup;
@@ -38,6 +39,7 @@ public class Init7Tv7Controller : ControllerBase
     /// <param name="api">The API client.</param>
     /// <param name="catalog">The channel catalog.</param>
     /// <param name="epg">The guide store.</param>
+    /// <param name="pictures">The programme pictures.</param>
     /// <param name="receivers">The receiver manager.</param>
     /// <param name="mediaInfo">The media info service.</param>
     /// <param name="setup">The setup service.</param>
@@ -46,6 +48,7 @@ public class Init7Tv7Controller : ControllerBase
         Init7ApiClient api,
         ChannelCatalog catalog,
         EpgStore epg,
+        PictureStore pictures,
         ReceiverManager receivers,
         MediaInfoService mediaInfo,
         LiveTvSetupService setup,
@@ -54,6 +57,7 @@ public class Init7Tv7Controller : ControllerBase
         _api = api;
         _catalog = catalog;
         _epg = epg;
+        _pictures = pictures;
         _receivers = receivers;
         _mediaInfo = mediaInfo;
         _setup = setup;
@@ -82,6 +86,11 @@ public class Init7Tv7Controller : ControllerBase
             GuidePrograms = _epg.ProgramCount,
             GuideLoadedUtc = _epg.LastLoadUtc == DateTime.MinValue ? null : _epg.LastLoadUtc,
             CachedMediaInfo = _mediaInfo.CachedCount,
+            PictureSource = !string.IsNullOrWhiteSpace(Plugin.Instance?.Configuration.PictureXmltvUrl),
+            PicturePrograms = _pictures.Index.Count,
+            PictureChannels = _pictures.Index.Channels,
+            PicturesLoadedUtc = _pictures.LoadedUtc == DateTime.MinValue ? null : _pictures.LoadedUtc,
+            PictureError = _pictures.Error,
             Receivers = _receivers.GetStatus().ToList(),
             Version = UpdateMonitor.Format(_updates.RunningVersion),
             PendingVersion = _updates.PendingVersion is null ? null : UpdateMonitor.Format(_updates.PendingVersion),
@@ -114,6 +123,7 @@ public class Init7Tv7Controller : ControllerBase
     {
         var channels = await _catalog.GetChannelsAsync(true, cancellationToken).ConfigureAwait(false);
         _epg.Clear();
+        _pictures.Invalidate();
         bool queued = _setup.QueueGuideRefresh();
         return new MessageDto
         {
@@ -164,6 +174,21 @@ public class Init7Tv7Controller : ControllerBase
 
         /// <summary>Gets or sets the number of cached media infos.</summary>
         public int CachedMediaInfo { get; set; }
+
+        /// <summary>Gets or sets a value indicating whether a picture source is set.</summary>
+        public bool PictureSource { get; set; }
+
+        /// <summary>Gets or sets the number of programmes with a picture from the picture source.</summary>
+        public int PicturePrograms { get; set; }
+
+        /// <summary>Gets or sets the number of Init7 channels with pictures.</summary>
+        public int PictureChannels { get; set; }
+
+        /// <summary>Gets or sets when the pictures were loaded.</summary>
+        public DateTime? PicturesLoadedUtc { get; set; }
+
+        /// <summary>Gets or sets the last error of the picture source.</summary>
+        public string? PictureError { get; set; }
 
         /// <summary>Gets or sets the receivers.</summary>
         public List<ReceiverStatus> Receivers { get; set; } = new();
