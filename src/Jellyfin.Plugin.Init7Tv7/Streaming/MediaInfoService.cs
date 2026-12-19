@@ -145,7 +145,7 @@ public sealed class MediaInfoService
         EnsureLoaded();
         var config = Plugin.Instance?.Configuration;
         double probeSeconds = Math.Clamp(config?.ProbeSeconds ?? 1.5, 0.5, 10);
-        int cacheHours = Math.Max(0, config?.ProbeCacheHours ?? 72);
+        int cacheHours = Math.Max(0, config?.ProbeCacheHours ?? 720);
 
         var layout = receiver.Processor.Layout;
         if (layout is null)

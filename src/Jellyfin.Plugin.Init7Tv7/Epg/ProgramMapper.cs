@@ -27,8 +27,9 @@ public static class ProgramMapper
     /// <param name="channelId">The Jellyfin channel ID.</param>
     /// <param name="allProgramsAsSeries">Whether every non-movie programme gets a series ID.</param>
     /// <param name="extendedDescription">Whether credits and country are added to the description.</param>
+    /// <param name="images">Whether the programme picture is passed on.</param>
     /// <returns>The program info.</returns>
-    public static ProgramInfo ToProgramInfo(EpgProgram program, string channelId, bool allProgramsAsSeries, bool extendedDescription)
+    public static ProgramInfo ToProgramInfo(EpgProgram program, string channelId, bool allProgramsAsSeries, bool extendedDescription, bool images = true)
     {
         var categories = program.Categories;
         bool movie = HasAny(categories, MovieWords) && !HasAny(categories, SeriesWords);
@@ -54,6 +55,7 @@ public static class ProgramMapper
             SeasonNumber = program.Episode?.Season,
             EpisodeNumber = program.Episode?.Episode,
             OfficialRating = program.Rating,
+            ImageUrl = images ? program.ImageUrl : null,
             ProductionYear = program.Year,
         };
 

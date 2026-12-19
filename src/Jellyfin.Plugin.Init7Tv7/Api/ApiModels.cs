@@ -156,6 +156,10 @@ public sealed class ApiEpgItem
     [JsonPropertyName("credits")]
     public List<ApiCredit>? Credits { get; set; }
 
+    /// <summary>Gets or sets the picture URLs of the programme.</summary>
+    [JsonPropertyName("icons")]
+    public List<string>? Icons { get; set; }
+
     /// <summary>Gets or sets the date / production year (rarely filled).</summary>
     [JsonPropertyName("date")]
     public JsonElement? Date { get; set; }

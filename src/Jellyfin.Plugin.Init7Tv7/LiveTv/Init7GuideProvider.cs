@@ -55,7 +55,7 @@ public sealed class Init7GuideProvider : IListingsProvider
         var config = Plugin.Instance?.Configuration;
         var programs = await _epg.GetProgramsAsync(channel.Key, startDateUtc, endDateUtc, cancellationToken).ConfigureAwait(false);
         return programs
-            .Select(p => ProgramMapper.ToProgramInfo(p, channelId, config?.AllProgramsAsSeries ?? true, config?.ExtendedDescriptions ?? true))
+            .Select(p => ProgramMapper.ToProgramInfo(p, channelId, config?.AllProgramsAsSeries ?? true, config?.ExtendedDescriptions ?? true, config?.ProgramImages ?? true))
             .ToList();
     }
 

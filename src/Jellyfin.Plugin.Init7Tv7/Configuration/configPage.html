@@ -17,10 +17,18 @@
                     #Init7Tv7ConfigPage table.i7-table th, #Init7Tv7ConfigPage table.i7-table td { text-align: left; padding: .3em .5em; border-bottom: 1px solid rgba(128,128,128,.25); }
                     #Init7Tv7ConfigPage .i7-buttons { display: flex; flex-wrap: wrap; gap: .5em; margin-top: 1em; }
                     #Init7Tv7ConfigPage .i7-buttons button { margin: 0; }
+                    #Init7Tv7ConfigPage .i7-update { display: none; margin: 1em 0; padding: 1em 1.2em; border-radius: .4em; border-left: .35em solid #e5a00d; background: rgba(229,160,13,.14); }
+                    #Init7Tv7ConfigPage .i7-update p { margin: 0 0 .6em 0; }
+                    #Init7Tv7ConfigPage .i7-update button { margin: 0; }
                 </style>
 
                 <h2 class="sectionTitle">Init7 TV7</h2>
                 <p>Init7-Multicast direkt in Jellyfin: Senderliste, Programmführer, Aufnahmen und Full HD (HEVC). Nicht offiziell von Init7.</p>
+
+                <div class="i7-update" id="i7Update">
+                    <p id="i7UpdateText"></p>
+                    <button is="emby-button" type="button" class="raised button-submit emby-button" id="i7BtnRestart"><span>Jellyfin jetzt neu starten</span></button>
+                </div>
 
                 <div class="i7-section">
                     <h3>Status</h3>
@@ -46,6 +54,13 @@
                                 <span>Tuner und Programmführer automatisch einrichten</span>
                             </label>
                             <div class="fieldDescription checkboxFieldDescription">Legt beim Start unter Live TV den Tuner „Init7 TV7“ und die Programmquelle an, falls sie fehlen.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="RestartWhenIdleAfterUpdate" type="checkbox" is="emby-checkbox" />
+                                <span>Nach einem Plugin-Update automatisch neu starten, sobald Jellyfin frei ist</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Eine neue Version wird erst nach einem Neustart von Jellyfin aktiv. Mit dieser Option startet Jellyfin von selbst neu, sobald nichts abgespielt oder aufgenommen wird, keine Aufnahme in den nächsten 10 Minuten ansteht und keine geplante Aufgabe läuft. Ohne sie erscheint nur ein Hinweis.</div>
                         </div>
                     </div>
 
@@ -215,6 +230,12 @@
                                 <span>Regie, Besetzung und Land in die Beschreibung übernehmen</span>
                             </label>
                         </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="ProgramImages" type="checkbox" is="emby-checkbox" />
+                                <span>Bilder zu den Sendungen anzeigen</span>
+                            </label>
+                        </div>
                     </div>
 
                     <div class="i7-section">
@@ -246,7 +267,7 @@
             (function () {
                 var pluginId = '54cf7b09-6327-4a53-8236-6604ed171d89';
                 var page = document.querySelector('#Init7Tv7ConfigPage');
-                var checkboxes = ['AutoSetup', 'StartAtKeyframe', 'AccessibilityAudioLast', 'PreferSurroundAudio', 'RemoveAudioDescription', 'KeepSubtitlesInRecordings', 'BridgeGaps', 'AllowDirectPlay', 'AllowDirectStream', 'AllowFmp4', 'AllProgramsAsSeries', 'ExtendedDescriptions'];
+                var checkboxes = ['AutoSetup', 'RestartWhenIdleAfterUpdate', 'StartAtKeyframe', 'AccessibilityAudioLast', 'PreferSurroundAudio', 'RemoveAudioDescription', 'KeepSubtitlesInRecordings', 'BridgeGaps', 'AllowDirectPlay', 'AllowDirectStream', 'AllowFmp4', 'AllProgramsAsSeries', 'ExtendedDescriptions', 'ProgramImages'];
                 var integers = ['SocketBufferMegabytes', 'RingBufferMegabytes', 'KeepAliveSeconds', 'MaxWarmChannels', 'RejoinAfterSeconds', 'StartTimeoutMs', 'AnalyzeDurationMs', 'ProbeCacheHours', 'FallbackBitrateMbit', 'EpgDays'];
                 var decimals = ['ProbeSeconds'];
                 var texts = ['FhdMode', 'LanguageOrder', 'HiddenGroups', 'MulticastInterface', 'ApiBaseUrl', 'M3uUrl', 'FhdM3uUrl'];
@@ -274,8 +295,42 @@
                     });
                 }
 
+                function showUpdate(s) {
+                    if (!s.PendingVersion) {
+                        el('i7Update').style.display = 'none';
+                        return;
+                    }
+
+                    var text = 'Version ' + esc(s.PendingVersion) + ' ist installiert, es läuft aber noch ' + esc(s.Version) + '. Aktiv wird sie erst nach einem Neustart von Jellyfin.';
+                    if (s.RestartsWhenIdle) {
+                        text += ' Jellyfin startet automatisch neu, sobald es frei ist' + (s.RestartWaitsFor ? ' (wartet gerade: ' + esc(s.RestartWaitsFor) + ').' : '.');
+                    }
+
+                    el('i7UpdateText').innerHTML = text;
+                    el('i7Update').style.display = 'block';
+                }
+
+                function restartServer() {
+                    var question = 'Jellyfin jetzt neu starten? Laufende Wiedergaben und Aufnahmen werden dabei unterbrochen.';
+                    var run = function () {
+                        ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('System/Restart') }).then(function () {
+                            el('i7UpdateText').innerHTML = 'Jellyfin startet neu. Diese Seite in etwa einer halben Minute neu laden.';
+                            el('i7BtnRestart').style.display = 'none';
+                        }, function () {
+                            Dashboard.alert('Der Neustart konnte nicht ausgelöst werden. Bitte im Dashboard neu starten.');
+                        });
+                    };
+
+                    if (typeof Dashboard.confirm === 'function') {
+                        Dashboard.confirm(question, 'Neustart', function (ok) { if (ok) { run(); } });
+                    } else if (window.confirm(question)) {
+                        run();
+                    }
+                }
+
                 function loadStatus() {
                     ApiClient.getJSON(ApiClient.getUrl('Init7Tv7/Status')).then(function (s) {
+                        showUpdate(s);
                         var access = !s.ApiReachable
                             ? '<span class="i7-bad">Init7-API nicht erreichbar</span>'
                             : (s.Allowed ? '<span class="i7-ok">freigegeben</span>' : '<span class="i7-bad">nicht freigegeben (keine Init7-Leitung?)</span>');
@@ -283,7 +338,8 @@
                             '<span>Init7-Freigabe</span><span>' + access + (s.Ip ? ' (IP ' + esc(s.Ip) + ')' : '') + '</span>' +
                             '<span>Sender</span><span>' + esc(s.Channels) + ' (davon ' + esc(s.FhdChannels) + ' in Full HD), geladen ' + esc(formatDate(s.ChannelsLoadedUtc)) + '</span>' +
                             '<span>Programmführer</span><span>' + esc(s.GuidePrograms) + ' Sendungen, geladen ' + esc(formatDate(s.GuideLoadedUtc)) + '</span>' +
-                            '<span>Gespeicherte Stream-Infos</span><span>' + esc(s.CachedMediaInfo) + '</span>';
+                            '<span>Gespeicherte Stream-Infos</span><span>' + esc(s.CachedMediaInfo) + '</span>' +
+                            '<span>Plugin-Version</span><span>' + esc(s.Version) + (s.PendingVersion ? ' <span class="i7-bad">(' + esc(s.PendingVersion) + ' wartet auf Neustart)</span>' : '') + '</span>';
 
                         if (!s.Receivers || s.Receivers.length === 0) {
                             el('i7Receivers').innerHTML = '<p>Keine.</p>';
@@ -337,6 +393,7 @@
                 el('i7BtnSetup').addEventListener('click', function () { post('Init7Tv7/Setup'); });
                 el('i7BtnRefresh').addEventListener('click', function () { post('Init7Tv7/Refresh'); });
                 el('i7BtnClear').addEventListener('click', function () { post('Init7Tv7/ClearMediaInfo'); });
+                el('i7BtnRestart').addEventListener('click', restartServer);
 
                 page.querySelector('#Init7Tv7ConfigForm').addEventListener('submit', function (e) {
                     e.preventDefault();

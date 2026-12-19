@@ -111,12 +111,19 @@ public sealed class LiveTvSetupService : IHostedService
         _logger.LogInformation("Init7 TV7: version {Version} started for the first time, the guide will be reloaded", version);
         var config = plugin.Configuration;
 
+        // Defaults that changed in 1.0.2, only taken over if the old default was still set.
         // Until 1.0.1 the group was joined again after 5 s; 2 s (with spaced retries) recovers sooner.
         if (!Version.TryParse(config.LastStartedVersion, out var previous) || previous < new Version(1, 0, 2))
         {
             if (config.RejoinAfterSeconds == 5)
             {
                 config.RejoinAfterSeconds = 2;
+            }
+
+            // The stream info is checked against the stream on every start anyway, so it can be kept much longer.
+            if (config.ProbeCacheHours == 72)
+            {
+                config.ProbeCacheHours = 720;
             }
         }
 

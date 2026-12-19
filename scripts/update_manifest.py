@@ -27,6 +27,7 @@ def main() -> int:
     parser.add_argument("--changelog-file")
     parser.add_argument("--owner")
     parser.add_argument("--timestamp")
+    parser.add_argument("--image-url", help="picture shown in Jellyfin's plugin catalog")
     parser.add_argument("--manifest", default=os.path.join(ROOT, "manifest.json"))
     args = parser.parse_args()
 
@@ -58,6 +59,8 @@ def main() -> int:
             "category": meta.get("category", "General"),
         }
     )
+    if args.image_url:
+        entry["imageUrl"] = args.image_url
 
     versions = [v for v in entry.get("versions", []) if v.get("version") != version]
     versions.insert(

@@ -1,5 +1,7 @@
 # Init7 TV7 für Jellyfin
 
+<p align="center"><img src="images/logo.png" alt="Init7 TV7 für Jellyfin" width="480"></p>
+
 Ein Jellyfin-Plugin, das **Init7 TV7 direkt per Multicast** in Live TV bringt: ohne udpxy, ohne M3U-Umweg und ohne XMLTV. Ziel ist ein Bild so nah am Live-Signal wie möglich, das trotzdem schnell startet und ohne Stocker und Tonversatz läuft. Aufnahmen funktionieren über den eingebauten DVR von Jellyfin.
 
 > Inoffizielles Projekt, nicht von Init7. Es funktioniert nur an einem Init7-Anschluss (Fiber7 / Crossover7 mit Multicast).
@@ -15,10 +17,11 @@ Ein Jellyfin-Plugin, das **Init7 TV7 direkt per Multicast** in Live TV bringt: o
 - **Tonspuren mit klaren Namen**: Audiodeskription und klare Sprache werden aus den DVB-Deskriptoren erkannt, benannt und ans Ende gestellt. Die normale Spur ist Standard. Alle Tonspuren sind in Jellyfin wählbar.
 - **Schnelle Stream-Infos**: Statt Jellyfins Live-Probe, die erst 3 Sekunden wartet und nur eine Tonspur behält, liest das Plugin eine kurze, saubere Probe. Das Ergebnis wird pro Sender gespeichert, spätere Starts brauchen gar keine Probe mehr. Ändert ein Sender Bildformat oder Tonspuren, wird automatisch neu gelesen.
 - **Echte Bitrate** statt pauschal 20 Mbit/s. Damit entscheidet Jellyfin richtig zwischen Direktwiedergabe und Transkodieren.
-- **Programmführer direkt aus der Init7-API**, ohne XMLTV: Titel, Episodentitel, Beschreibung, Staffel und Folge, Kategorien, Altersfreigabe, Regie und Besetzung.
+- **Programmführer direkt aus der Init7-API**, ohne XMLTV: Titel, Episodentitel, Beschreibung, Bilder, Staffel und Folge, Kategorien, Altersfreigabe, Regie und Besetzung.
 - **Jede Sendung als Serie aufnehmbar**, auch Tagesschau oder 10vor10, obwohl Init7 dort keine Folgennummern liefert.
 - **Aufnahmen** als unveränderte `.ts`-Datei über den DVR von Jellyfin, inklusive Serienaufnahmen, Vor- und Nachlauf.
 - **Statusseite** in den Plugin-Einstellungen: Init7-Freigabe, Sender, Programmführer und pro aktivem Sender Bitrate, Format, Paketverluste, Startzeit und wirksamer Socket-Puffer.
+- **Updates ohne Rätselraten**: Nach einem Update meldet das Plugin, dass Jellyfin neu starten muss, und startet es auf Wunsch selbst neu, sobald nichts läuft (siehe [Updates und Neustart](#updates-und-neustart)).
 
 ## Voraussetzungen
 
@@ -56,6 +59,18 @@ Danach:
 2. In den Plugin-Einstellungen mit **Status aktualisieren** prüfen, ob die Init7-Freigabe grün ist.
 3. Falls nötig mit **Live TV einrichten** die Einträge erneut anlegen.
 
+## Updates und Neustart
+
+Jellyfin lädt Plugins nur beim Start. Ein installiertes Update liegt deshalb bereit, aktiv wird es aber erst nach einem **Neustart von Jellyfin**. Bis dahin läuft die alte Version weiter. Jellyfin selbst zeigt das nach einem Update nirgends an.
+
+Das Plugin übernimmt das ab Version 1.0.2:
+
+- Sobald ein Update installiert ist, erscheint bei angemeldeten Administratoren ein kurzer Hinweis, und im Log steht eine Warnung (`version … has been installed`).
+- Oben in den Plugin-Einstellungen steht ein Hinweis mit der installierten und der laufenden Version und dem Knopf **Jellyfin jetzt neu starten**. Unter **Status** zeigt „Plugin-Version“, welche Version gerade läuft.
+- Mit **Nach einem Plugin-Update automatisch neu starten** (Standard: an) startet Jellyfin von selbst neu, sobald drei Minuten lang nichts abgespielt oder aufgenommen wird, keine Aufnahme in den nächsten 10 Minuten ansteht und keine geplante Aufgabe läuft. Das passt gut zur automatischen Plugin-Aktualisierung von Jellyfin, die meist nachts läuft. Lädt Jellyfin die neue Version nach dem Neustart nicht, versucht das Plugin es für diese Version kein zweites Mal.
+
+Das Update von 1.0.1 auf 1.0.2 braucht noch einen Neustart von Hand, weil 1.0.1 diese Erkennung noch nicht hat.
+
 ### Empfohlene Einstellungen (Beispiel TrueNAS mit NVIDIA-GPU)
 
 - **Dashboard → Wiedergabe → Transkodierung**: Hardwarebeschleunigung NVENC, Hardware-Dekodierung für H.264, HEVC und MPEG-2 einschalten, HEVC-Kodierung erlauben. Als Deinterlacing-Methode BWDIF wählen und die Bildrate beim Deinterlacing verdoppeln. Dann bleiben 50-Hz-Sendungen flüssig.
@@ -85,10 +100,12 @@ Danach:
 | Wiedergabe | fMP4-HLS | an | Nötig für HEVC an Geräte |
 | Wiedergabe | ffmpeg-Analysedauer | 1000 ms | Kürzer heisst schnellerer Start |
 | Wiedergabe | Probe-Dauer | 1.5 s | Nur beim ersten Start eines Senders |
-| Wiedergabe | Stream-Infos wiederverwenden | 72 h | |
+| Wiedergabe | Stream-Infos wiederverwenden | 720 h | Bei jedem Start wird geprüft, ob Bildformat und Tonspuren noch stimmen, sonst wird neu gelesen |
 | Programm | Tage im Voraus | 4 | |
 | Programm | Jede Sendung als Serie aufnehmbar | an | |
 | Programm | Regie, Besetzung, Land in der Beschreibung | an | |
+| Programm | Bilder zu den Sendungen | an | Bilder, die Init7 zu einer Sendung liefert |
+| Einrichtung | Nach einem Plugin-Update automatisch neu starten | an | Nur wenn nichts läuft, siehe [Updates und Neustart](#updates-und-neustart) |
 
 ## So funktioniert es
 
@@ -137,6 +154,8 @@ git push origin v1.0.2
 ```
 
 Der Workflow `Release` testet und baut dann das Plugin, hängt die Zip an das GitHub-Release und trägt die Version in `manifest.json` ein. Jellyfin findet sie darüber im Katalog. Ist der Hauptzweig geschützt, braucht der Workflow das Recht, `manifest.json` dorthin zu pushen.
+
+**Logo**: `images/logo.png` (960×540) kommt als `logo.png` in die Zip und ist als `imageUrl` im Katalog eingetragen. Neu zeichnen lässt es sich mit `python3 images/draw_logo.py images/logo.png` (braucht `cairocffi` und die Schrift Inter).
 
 ## Lizenz
 

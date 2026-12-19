@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plugin_meta  # noqa: E402
 
 ROOT = plugin_meta.ROOT
+LOGO = os.path.join(ROOT, "images", "logo.png")
 PROJECT = os.path.join(ROOT, "src", "Jellyfin.Plugin.Init7Tv7", "Jellyfin.Plugin.Init7Tv7.csproj")
 
 
@@ -73,7 +74,7 @@ def main() -> int:
         "version": version,
         "status": "Active",
         "autoUpdate": True,
-        "imagePath": "",
+        "imagePath": "logo.png" if os.path.exists(LOGO) else "",
         "assemblies": [],
     }
 
@@ -90,6 +91,8 @@ def main() -> int:
             if not os.path.exists(source):
                 raise SystemExit(f"Missing build output: {source}")
             z.write(source, artifact)
+        if os.path.exists(LOGO):
+            z.write(LOGO, "logo.png")
         z.writestr("meta.json", json.dumps(meta_json, indent=2, ensure_ascii=False))
 
     with open(zip_path, "rb") as f:

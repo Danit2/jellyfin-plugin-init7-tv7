@@ -551,7 +551,7 @@ public sealed class TsStreamProcessor
             copy[7] = (byte)(pcrBase >> 17);
             copy[8] = (byte)(pcrBase >> 9);
             copy[9] = (byte)(pcrBase >> 1);
-            copy[10] = (byte)(((pcrBase & 1) << 7) | (copy[10] & 0x7F));
+            copy[10] = (byte)((int)((pcrBase & 1) << 7) | (copy[10] & 0x7F));
         }
 
         if (ptsAt >= 0)

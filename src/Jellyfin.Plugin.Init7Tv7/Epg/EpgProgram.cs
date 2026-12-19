@@ -40,6 +40,9 @@ public sealed class EpgProgram
     /// <summary>Gets or sets the production country.</summary>
     public string? Country { get; set; }
 
+    /// <summary>Gets or sets the URL of a picture of the programme.</summary>
+    public string? ImageUrl { get; set; }
+
     /// <summary>Gets or sets season and episode.</summary>
     public EpisodeNumber? Episode { get; set; }
 
@@ -100,6 +103,7 @@ public sealed class EpgProgram
             Description = string.IsNullOrWhiteSpace(item.Desc) ? null : item.Desc.Trim(),
             Categories = item.Categories?.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToList() ?? new List<string>(),
             Country = string.IsNullOrWhiteSpace(item.Country) ? null : item.Country.Trim(),
+            ImageUrl = item.Icons?.Select(i => i?.Trim()).FirstOrDefault(i => i is not null && (i.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || i.StartsWith("http://", StringComparison.OrdinalIgnoreCase))),
             Episode = EpisodeNumber.Parse(item.EpisodeNum),
             Rating = string.IsNullOrWhiteSpace(rating) ? null : rating,
             Year = year,

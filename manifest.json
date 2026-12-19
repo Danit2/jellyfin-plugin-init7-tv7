@@ -23,6 +23,7 @@
     "description": "Eigener Live-TV-Tuner für Init7 TV7. Empfängt die Multicast-Streams direkt, ohne udpxy, startet sauber an einem Keyframe, hält den letzten Sender warm, liefert den Programmführer direkt aus der Init7-API (ohne XMLTV) und benennt Tonspuren wie Audiodeskription und klare Sprache. Aufnahmen laufen über den eingebauten DVR von Jellyfin.",
     "overview": "Init7 TV7 Multicast direkt in Jellyfin: Sender, Programmführer, Aufnahmen, Full HD.",
     "owner": "Danit2",
-    "category": "Live TV"
+    "category": "Live TV",
+    "imageUrl": "https://raw.githubusercontent.com/Danit2/jellyfin-plugin-init7-tv7/main/images/logo.png"
   }
 ]

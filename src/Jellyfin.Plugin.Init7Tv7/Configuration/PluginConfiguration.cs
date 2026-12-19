@@ -15,6 +15,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the plugin version that ran last; a new version reloads the guide once.</summary>
     public string? LastStartedVersion { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether Jellyfin restarts by itself after a plugin update as soon as nothing plays, records or runs.</summary>
+    public bool RestartWhenIdleAfterUpdate { get; set; } = true;
+
+    /// <summary>Gets or sets the version an automatic restart was done for; prevents repeated restarts if it does not load.</summary>
+    public string? AutoRestartForVersion { get; set; }
+
     // ---- Sources ----
 
     /// <summary>Gets or sets the Init7 TV API base URL (an API proxy can be entered here).</summary>
@@ -104,7 +110,7 @@ public class PluginConfiguration : BasePluginConfiguration
     public double ProbeSeconds { get; set; } = 1.5;
 
     /// <summary>Gets or sets how long media info is reused, in hours (0 = always probe).</summary>
-    public int ProbeCacheHours { get; set; } = 72;
+    public int ProbeCacheHours { get; set; } = 720;
 
     /// <summary>Gets or sets the bitrate Jellyfin assumes when it knows nothing else, in Mbit/s.</summary>
     public int FallbackBitrateMbit { get; set; } = 30;
@@ -119,4 +125,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets a value indicating whether cast, director and country are added to descriptions.</summary>
     public bool ExtendedDescriptions { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether the guide shows the pictures Init7 provides for programmes.</summary>
+    public bool ProgramImages { get; set; } = true;
 }

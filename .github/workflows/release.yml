@@ -81,7 +81,8 @@ jobs:
             --url "$URL" \
             --timestamp "${{ steps.pkg.outputs.timestamp }}" \
             --changelog-file release-notes.md \
-            --owner "${{ github.repository_owner }}"
+            --owner "${{ github.repository_owner }}" \
+            --image-url "https://raw.githubusercontent.com/${{ github.repository }}/${DEFAULT_BRANCH}/images/logo.png"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json

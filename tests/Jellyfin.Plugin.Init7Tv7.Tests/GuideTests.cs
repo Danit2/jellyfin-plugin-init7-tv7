@@ -87,6 +87,22 @@ public class GuideTests
         Assert.Equal("16", program.Rating);
         Assert.Equal(2019, program.Year);
         Assert.Single(program.Credits);
+        Assert.Equal("https://x/y.jpg", program.ImageUrl);
+    }
+
+    [Fact]
+    public void ProgrammePicturesReachTheGuide()
+    {
+        var withPicture = Json.Replace("\"credits\":", "\"icons\": [\"\", \"/relative.jpg\", { \"src\": \"https://img.example/a.jpg\" }, \"https://img.example/b.jpg\"],\n  \"credits\":", StringComparison.Ordinal);
+        var program = EpgProgram.FromApi(JsonSerializer.Deserialize<ApiEpgItem>(withPicture, Options)!)!;
+
+        Assert.Equal("https://img.example/a.jpg", program.ImageUrl);
+        Assert.Equal("https://img.example/a.jpg", ProgramMapper.ToProgramInfo(program, "c", true, true).ImageUrl);
+        Assert.Null(ProgramMapper.ToProgramInfo(program, "c", true, true, images: false).ImageUrl);
+
+        var without = EpgProgram.FromApi(JsonSerializer.Deserialize<ApiEpgItem>(Json, Options)!)!;
+        Assert.Null(without.ImageUrl);
+        Assert.Null(ProgramMapper.ToProgramInfo(without, "c", true, true).ImageUrl);
     }
 
     [Fact]

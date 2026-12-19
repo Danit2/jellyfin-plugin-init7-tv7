@@ -11,3 +11,4 @@ artifacts/
 *.suo
 TestResults/
 release-notes.md
+__pycache__/

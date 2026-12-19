@@ -239,7 +239,7 @@ public static class LenientJson
 
         private static string? NameOf(JsonElement element)
         {
-            foreach (var name in new[] { "name", "title", "value" })
+            foreach (var name in new[] { "name", "title", "value", "src", "url" })
             {
                 if (element.TryGetProperty(name, out var p))
                 {

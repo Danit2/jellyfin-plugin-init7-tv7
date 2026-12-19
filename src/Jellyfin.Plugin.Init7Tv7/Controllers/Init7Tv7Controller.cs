@@ -8,6 +8,7 @@ using Jellyfin.Plugin.Init7Tv7.Catalog;
 using Jellyfin.Plugin.Init7Tv7.Epg;
 using Jellyfin.Plugin.Init7Tv7.LiveTv;
 using Jellyfin.Plugin.Init7Tv7.Streaming;
+using Jellyfin.Plugin.Init7Tv7.Updates;
 using MediaBrowser.Common.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -29,6 +30,7 @@ public class Init7Tv7Controller : ControllerBase
     private readonly ReceiverManager _receivers;
     private readonly MediaInfoService _mediaInfo;
     private readonly LiveTvSetupService _setup;
+    private readonly UpdateMonitor _updates;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Init7Tv7Controller"/> class.
@@ -39,13 +41,15 @@ public class Init7Tv7Controller : ControllerBase
     /// <param name="receivers">The receiver manager.</param>
     /// <param name="mediaInfo">The media info service.</param>
     /// <param name="setup">The setup service.</param>
+    /// <param name="updates">The update monitor.</param>
     public Init7Tv7Controller(
         Init7ApiClient api,
         ChannelCatalog catalog,
         EpgStore epg,
         ReceiverManager receivers,
         MediaInfoService mediaInfo,
-        LiveTvSetupService setup)
+        LiveTvSetupService setup,
+        UpdateMonitor updates)
     {
         _api = api;
         _catalog = catalog;
@@ -53,6 +57,7 @@ public class Init7Tv7Controller : ControllerBase
         _receivers = receivers;
         _mediaInfo = mediaInfo;
         _setup = setup;
+        _updates = updates;
     }
 
     /// <summary>
@@ -78,6 +83,10 @@ public class Init7Tv7Controller : ControllerBase
             GuideLoadedUtc = _epg.LastLoadUtc == DateTime.MinValue ? null : _epg.LastLoadUtc,
             CachedMediaInfo = _mediaInfo.CachedCount,
             Receivers = _receivers.GetStatus().ToList(),
+            Version = UpdateMonitor.Format(_updates.RunningVersion),
+            PendingVersion = _updates.PendingVersion is null ? null : UpdateMonitor.Format(_updates.PendingVersion),
+            RestartsWhenIdle = _updates.RestartsWhenIdle,
+            RestartWaitsFor = _updates.BusyReason,
         };
     }
 
@@ -158,6 +167,18 @@ public class Init7Tv7Controller : ControllerBase
 
         /// <summary>Gets or sets the receivers.</summary>
         public List<ReceiverStatus> Receivers { get; set; } = new();
+
+        /// <summary>Gets or sets the running plugin version.</summary>
+        public string Version { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the installed version that waits for a restart of Jellyfin.</summary>
+        public string? PendingVersion { get; set; }
+
+        /// <summary>Gets or sets a value indicating whether Jellyfin restarts by itself once it is idle.</summary>
+        public bool RestartsWhenIdle { get; set; }
+
+        /// <summary>Gets or sets what the automatic restart is waiting for.</summary>
+        public string? RestartWaitsFor { get; set; }
     }
 
     /// <summary>

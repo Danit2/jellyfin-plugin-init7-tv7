@@ -7,6 +7,14 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 
 ## [1.0.2] - 2026-12-19
 
+### Hinzugefügt
+
+- Logo für das Plugin, im Katalog und in der Plugin-Liste von Jellyfin.
+- Hinweis nach einem Update: Jellyfin lädt eine neue Plugin-Version erst nach einem Neustart und zeigt das selbst nirgends an. Das Plugin meldet ein installiertes Update jetzt den angemeldeten Administratoren, schreibt eine Warnung ins Log und zeigt in den Einstellungen die installierte und die laufende Version mit dem Knopf „Jellyfin jetzt neu starten“.
+- Neue Einstellung „Nach einem Plugin-Update automatisch neu starten, sobald Jellyfin frei ist“ (Standard: an). Jellyfin startet erst neu, wenn drei Minuten lang nichts abgespielt oder aufgenommen wird, keine Aufnahme in den nächsten 10 Minuten ansteht und keine geplante Aufgabe läuft. Lädt Jellyfin die neue Version danach nicht, gibt es für sie keinen zweiten automatischen Neustart.
+- Bilder zu den Sendungen im Programmführer, sofern Init7 welche liefert (abschaltbar).
+- Die Statusseite zeigt die laufende Plugin-Version.
+
 ### Behoben
 
 - Nach einem Empfangsunterbruch blieb die Wiedergabe hängen: Die Zeitstempel sprangen um die Länge der Lücke, und der Player wartete an diesem Sprung. Jetzt geht der Stream nach einer Lücke am nächsten Keyframe weiter, und alle folgenden Zeitstempel (PCR, PTS, DTS) werden um die Lücke zurückgesetzt. Der Player sieht einen Stream, der kurz pausiert hat.
@@ -18,6 +26,7 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 - Ein Unterbruch wird erst als Lücke gezählt, wenn Pakete wirklich fehlen (Continuity Counter oder Zeitstempel springen). Hat nur der Empfangs-Thread kurz gewartet, ändert sich nichts.
 - Im Log steht, wann die Daten nach einem Unterbruch zurückkommen (`back after … ms`). Die Statusseite zeigt pro Sender die Lücken und die überbrückte Zeit.
 - Neue Einstellung „Empfangslücken überbrücken“ (Standard: an).
+- Stream-Informationen werden 30 Tage statt 72 Stunden wiederverwendet. Weil bei jedem Start geprüft wird, ob Bildformat und Tonspuren noch stimmen, braucht es seltener eine neue Probe. Wer den alten Standardwert hatte, bekommt den neuen automatisch.
 
 ## [1.0.1] - 2026-12-19
 
