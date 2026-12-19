@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Init7 TV7</title>
+</head>
+<body>
+    <div id="Init7Tv7ConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <style>
+                    #Init7Tv7ConfigPage .i7-section { margin: 2em 0 1em 0; }
+                    #Init7Tv7ConfigPage .i7-grid { display: grid; grid-template-columns: max-content 1fr; gap: .35em 1.5em; }
+                    #Init7Tv7ConfigPage .i7-ok { color: #52b54b; }
+                    #Init7Tv7ConfigPage .i7-bad { color: #cc3333; }
+                    #Init7Tv7ConfigPage table.i7-table { width: 100%; border-collapse: collapse; font-size: .9em; }
+                    #Init7Tv7ConfigPage table.i7-table th, #Init7Tv7ConfigPage table.i7-table td { text-align: left; padding: .3em .5em; border-bottom: 1px solid rgba(128,128,128,.25); }
+                    #Init7Tv7ConfigPage .i7-buttons { display: flex; flex-wrap: wrap; gap: .5em; margin-top: 1em; }
+                    #Init7Tv7ConfigPage .i7-buttons button { margin: 0; }
+                </style>
+
+                <h2 class="sectionTitle">Init7 TV7</h2>
+                <p>Init7-Multicast direkt in Jellyfin: Senderliste, Programmführer, Aufnahmen und Full HD (HEVC). Nicht offiziell von Init7.</p>
+
+                <div class="i7-section">
+                    <h3>Status</h3>
+                    <div class="i7-grid" id="i7Status">
+                        <span>Lade …</span><span></span>
+                    </div>
+                    <div class="i7-buttons">
+                        <button is="emby-button" type="button" class="raised emby-button" id="i7BtnStatus"><span>Status aktualisieren</span></button>
+                        <button is="emby-button" type="button" class="raised emby-button" id="i7BtnSetup"><span>Live TV einrichten</span></button>
+                        <button is="emby-button" type="button" class="raised emby-button" id="i7BtnRefresh"><span>Sender und Programm neu laden</span></button>
+                        <button is="emby-button" type="button" class="raised emby-button" id="i7BtnClear"><span>Stream-Informationen löschen</span></button>
+                    </div>
+                    <h3 style="margin-top:1.5em">Aktive Sender</h3>
+                    <div id="i7Receivers"><p>Keine.</p></div>
+                </div>
+
+                <form id="Init7Tv7ConfigForm">
+                    <div class="i7-section">
+                        <h3>Einrichtung</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="AutoSetup" type="checkbox" is="emby-checkbox" />
+                                <span>Tuner und Programmführer automatisch einrichten</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Legt beim Start unter Live TV den Tuner „Init7 TV7“ und die Programmquelle an, falls sie fehlen.</div>
+                        </div>
+                    </div>
+
+                    <div class="i7-section">
+                        <h3>Sender</h3>
+                        <div class="selectContainer">
+                            <label class="selectLabel" for="FhdMode">Full HD (HEVC 1080p50) der SRG-Sender</label>
+                            <select is="emby-select" id="FhdMode" class="emby-select-withcolor emby-select">
+                                <option value="Replace">Ersetzt die 720p-Version</option>
+                                <option value="Separate">Als zusätzlicher Sender</option>
+                                <option value="Off">Nicht verwenden</option>
+                            </select>
+                            <div class="fieldDescription">Betrifft SRF 1, SRF zwei, SRF info, RTS 1, RTS 2, RSI LA 1 und RSI LA 2.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="LanguageOrder">Reihenfolge der Sprachgruppen</label>
+                            <input id="LanguageOrder" type="text" is="emby-input" />
+                            <div class="fieldDescription">Bestimmt die Sendernummern, z. B. „de,fr,it,en“. Leer = Reihenfolge von Init7.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="HiddenGroups">Ausgeblendete Gruppen</label>
+                            <input id="HiddenGroups" type="text" is="emby-input" />
+                            <div class="fieldDescription">Z. B. „world“ für alle Sender ausser Deutsch, Französisch, Italienisch und Englisch.</div>
+                        </div>
+                    </div>
+
+                    <div class="i7-section">
+                        <h3>Empfang</h3>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="KeepAliveSeconds">Letzten Sender halten (Sekunden)</label>
+                            <input id="KeepAliveSeconds" type="number" is="emby-input" min="0" max="3600" />
+                            <div class="fieldDescription">So lange bleibt ein Sender nach dem Wegschalten verbunden. Zurückschalten startet dann sofort. 0 = sofort verlassen.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="MaxWarmChannels">Höchstens gehaltene Sender</label>
+                            <input id="MaxWarmChannels" type="number" is="emby-input" min="0" max="10" />
+                            <div class="fieldDescription">Jeder gehaltene Sender belegt Bandbreite auf der Leitung (bis 27 Mbit/s bei Full HD).</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="RingBufferMegabytes">Puffer pro Sender (MB)</label>
+                            <input id="RingBufferMegabytes" type="number" is="emby-input" min="16" max="512" />
+                            <div class="fieldDescription">Arbeitsspeicher pro Sender. 64 MB reichen für rund 20 Sekunden Full HD.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="SocketBufferMegabytes">Empfangspuffer des Netzwerks (MB)</label>
+                            <input id="SocketBufferMegabytes" type="number" is="emby-input" min="1" max="64" />
+                            <div class="fieldDescription">Wird durch net.core.rmem_max des Hosts begrenzt. Der wirksame Wert steht oben bei den aktiven Sendern.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="RejoinAfterSeconds">Neu verbinden nach (Sekunden ohne Daten)</label>
+                            <input id="RejoinAfterSeconds" type="number" is="emby-input" min="2" max="60" />
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="MulticastInterface">Netzwerkschnittstelle (IPv4-Adresse)</label>
+                            <input id="MulticastInterface" type="text" is="emby-input" />
+                            <div class="fieldDescription">Leer = automatisch. Nur nötig, wenn der Server in mehreren Netzen hängt.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="StartAtKeyframe" type="checkbox" is="emby-checkbox" />
+                                <span>Wiedergabe sauber an einem Keyframe beginnen</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Vermeidet Bildfehler und Tonversatz am Anfang.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="StartTimeoutMs">Maximale Wartezeit auf den ersten Keyframe (ms)</label>
+                            <input id="StartTimeoutMs" type="number" is="emby-input" min="500" max="20000" />
+                        </div>
+                    </div>
+
+                    <div class="i7-section">
+                        <h3>Tonspuren und Untertitel</h3>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="AccessibilityAudioLast" type="checkbox" is="emby-checkbox" />
+                                <span>Audiodeskription und klare Sprache nach hinten stellen</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="PreferSurroundAudio" type="checkbox" is="emby-checkbox" />
+                                <span>Dolby Digital 5.1 vor Stereo</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="RemoveAudioDescription" type="checkbox" is="emby-checkbox" />
+                                <span>Audiodeskription ganz entfernen</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="KeepSubtitles" type="checkbox" is="emby-checkbox" />
+                                <span>DVB-Untertitel und Videotext behalten</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="i7-section">
+                        <h3>Wiedergabe</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="AllowDirectPlay" type="checkbox" is="emby-checkbox" />
+                                <span>Direktwiedergabe erlauben</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Geräte, die MPEG-TS selbst abspielen, bekommen den Stream unverändert und am nächsten am Live-Signal.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="AllowDirectStream" type="checkbox" is="emby-checkbox" />
+                                <span>Direct Stream (Remux in eine Datei) erlauben</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Aus lassen: Jellyfin nutzt dann HLS und kopiert Bild und Ton trotzdem, wenn das Gerät sie kann.</div>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="AllowFmp4" type="checkbox" is="emby-checkbox" />
+                                <span>fMP4-HLS erlauben (nötig für HEVC an Geräte)</span>
+                            </label>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="AnalyzeDurationMs">ffmpeg-Analysedauer beim Abspielen (ms)</label>
+                            <input id="AnalyzeDurationMs" type="number" is="emby-input" min="200" max="10000" />
+                            <div class="fieldDescription">Kürzer = schnellerer Start. Der Stream beginnt mit PAT, PMT und Keyframe, daher reichen 1000 ms.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="ProbeSeconds">Probe-Dauer (Sekunden)</label>
+                            <input id="ProbeSeconds" type="number" is="emby-input" min="0.5" max="10" step="0.1" />
+                            <div class="fieldDescription">Nur beim ersten Start eines Senders, danach werden die Stream-Informationen wiederverwendet.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="ProbeCacheHours">Stream-Informationen wiederverwenden (Stunden)</label>
+                            <input id="ProbeCacheHours" type="number" is="emby-input" min="0" max="8760" />
+                            <div class="fieldDescription">0 = jedes Mal neu lesen. Ändert ein Sender Bildformat oder Tonspuren, wird automatisch neu gelesen.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="FallbackBitrateMbit">Ersatz-Bitrate (Mbit/s)</label>
+                            <input id="FallbackBitrateMbit" type="number" is="emby-input" min="1" max="200" />
+                        </div>
+                    </div>
+
+                    <div class="i7-section">
+                        <h3>Programmführer</h3>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="EpgDays">Tage im Voraus</label>
+                            <input id="EpgDays" type="number" is="emby-input" min="1" max="14" />
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="AllProgramsAsSeries" type="checkbox" is="emby-checkbox" />
+                                <span>Jede Sendung (ausser Filme) als Serie aufnehmbar</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">So lassen sich auch „Tagesschau“ oder „10vor10“ als Serie aufnehmen, obwohl Init7 keine Folgennummer liefert.</div>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="ExtendedDescriptions" type="checkbox" is="emby-checkbox" />
+                                <span>Regie, Besetzung und Land in die Beschreibung übernehmen</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="i7-section">
+                        <h3>Quellen (erweitert)</h3>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="ApiBaseUrl">Init7-API</label>
+                            <input id="ApiBaseUrl" type="text" is="emby-input" />
+                            <div class="fieldDescription">Hier kann auch ein eigener API-Proxy eingetragen werden.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="M3uUrl">Multicast-Senderliste (M3U)</label>
+                            <input id="M3uUrl" type="text" is="emby-input" />
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="FhdM3uUrl">Full-HD-Senderliste (M3U)</label>
+                            <input id="FhdM3uUrl" type="text" is="emby-input" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Speichern</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = '54cf7b09-6327-4a53-8236-6604ed171d89';
+                var page = document.querySelector('#Init7Tv7ConfigPage');
+                var checkboxes = ['AutoSetup', 'StartAtKeyframe', 'AccessibilityAudioLast', 'PreferSurroundAudio', 'RemoveAudioDescription', 'KeepSubtitles', 'AllowDirectPlay', 'AllowDirectStream', 'AllowFmp4', 'AllProgramsAsSeries', 'ExtendedDescriptions'];
+                var integers = ['SocketBufferMegabytes', 'RingBufferMegabytes', 'KeepAliveSeconds', 'MaxWarmChannels', 'RejoinAfterSeconds', 'StartTimeoutMs', 'AnalyzeDurationMs', 'ProbeCacheHours', 'FallbackBitrateMbit', 'EpgDays'];
+                var decimals = ['ProbeSeconds'];
+                var texts = ['FhdMode', 'LanguageOrder', 'HiddenGroups', 'MulticastInterface', 'ApiBaseUrl', 'M3uUrl', 'FhdM3uUrl'];
+
+                function el(id) { return page.querySelector('#' + id); }
+
+                function esc(value) {
+                    return String(value === null || value === undefined ? '' : value)
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                }
+
+                function formatDate(value) {
+                    if (!value) { return '–'; }
+                    var d = new Date(value);
+                    return isNaN(d.getTime()) ? '–' : d.toLocaleString();
+                }
+
+                function loadConfig() {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        checkboxes.forEach(function (k) { el(k).checked = !!config[k]; });
+                        integers.concat(decimals).forEach(function (k) { el(k).value = config[k]; });
+                        texts.forEach(function (k) { el(k).value = config[k] || ''; });
+                        Dashboard.hideLoadingMsg();
+                    });
+                }
+
+                function loadStatus() {
+                    ApiClient.getJSON(ApiClient.getUrl('Init7Tv7/Status')).then(function (s) {
+                        var access = !s.ApiReachable
+                            ? '<span class="i7-bad">Init7-API nicht erreichbar</span>'
+                            : (s.Allowed ? '<span class="i7-ok">freigegeben</span>' : '<span class="i7-bad">nicht freigegeben (keine Init7-Leitung?)</span>');
+                        el('i7Status').innerHTML =
+                            '<span>Init7-Freigabe</span><span>' + access + (s.Ip ? ' (IP ' + esc(s.Ip) + ')' : '') + '</span>' +
+                            '<span>Sender</span><span>' + esc(s.Channels) + ' (davon ' + esc(s.FhdChannels) + ' in Full HD), geladen ' + esc(formatDate(s.ChannelsLoadedUtc)) + '</span>' +
+                            '<span>Programmführer</span><span>' + esc(s.GuidePrograms) + ' Sendungen, geladen ' + esc(formatDate(s.GuideLoadedUtc)) + '</span>' +
+                            '<span>Gespeicherte Stream-Infos</span><span>' + esc(s.CachedMediaInfo) + '</span>';
+
+                        if (!s.Receivers || s.Receivers.length === 0) {
+                            el('i7Receivers').innerHTML = '<p>Keine.</p>';
+                            return;
+                        }
+
+                        var rows = s.Receivers.map(function (r) {
+                            return '<tr>' +
+                                '<td>' + esc(r.Name) + '<br><small>' + esc(r.Address) + '</small></td>' +
+                                '<td>' + (r.Warm ? 'gehalten' : esc(r.Users) + ' aktiv') + '</td>' +
+                                '<td>' + esc(Math.round(r.BitrateKbit / 100) / 10) + ' Mbit/s</td>' +
+                                '<td>' + esc(r.Video) + '<br><small>' + esc(r.AudioTracks) + ' Tonspuren</small></td>' +
+                                '<td>' + esc(r.ContinuityErrors) + ' / ' + esc(r.TransportErrors) + '</td>' +
+                                '<td>' + esc(r.ReaderSkips) + ' / ' + esc(r.Rejoins) + '</td>' +
+                                '<td>' + (r.StartLatencyMs >= 0 ? esc(r.StartLatencyMs) + ' ms' : '–') + '</td>' +
+                                '<td>' + esc(r.SocketBufferKib) + ' KiB</td>' +
+                                '</tr>';
+                        }).join('');
+                        el('i7Receivers').innerHTML =
+                            '<table class="i7-table"><thead><tr>' +
+                            '<th>Sender</th><th>Nutzung</th><th>Bitrate</th><th>Format</th>' +
+                            '<th title="Verlorene Pakete / fehlerhafte Pakete">Verluste</th>' +
+                            '<th title="Übersprungen / neu verbunden">Sprünge</th>' +
+                            '<th title="Zeit bis zum ersten Keyframe">Start</th><th>Puffer</th>' +
+                            '</tr></thead><tbody>' + rows + '</tbody></table>';
+                    }, function () {
+                        el('i7Status').innerHTML = '<span class="i7-bad">Status konnte nicht geladen werden.</span><span></span>';
+                    });
+                }
+
+                function post(path) {
+                    Dashboard.showLoadingMsg();
+                    return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(path), dataType: 'json' }).then(function (result) {
+                        Dashboard.hideLoadingMsg();
+                        Dashboard.alert(result && result.Message ? result.Message : 'Erledigt.');
+                        loadStatus();
+                    }, function () {
+                        Dashboard.hideLoadingMsg();
+                        Dashboard.alert('Das hat nicht geklappt. Details stehen im Jellyfin-Log.');
+                    });
+                }
+
+                page.addEventListener('pageshow', function () {
+                    loadConfig();
+                    loadStatus();
+                });
+
+                el('i7BtnStatus').addEventListener('click', loadStatus);
+                el('i7BtnSetup').addEventListener('click', function () { post('Init7Tv7/Setup'); });
+                el('i7BtnRefresh').addEventListener('click', function () { post('Init7Tv7/Refresh'); });
+                el('i7BtnClear').addEventListener('click', function () { post('Init7Tv7/ClearMediaInfo'); });
+
+                page.querySelector('#Init7Tv7ConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        checkboxes.forEach(function (k) { config[k] = el(k).checked; });
+                        integers.forEach(function (k) { var v = parseInt(el(k).value, 10); if (!isNaN(v)) { config[k] = v; } });
+                        decimals.forEach(function (k) { var v = parseFloat(el(k).value); if (!isNaN(v)) { config[k] = v; } });
+                        texts.forEach(function (k) { config[k] = el(k).value.trim(); });
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

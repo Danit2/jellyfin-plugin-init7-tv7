@@ -1,0 +1,182 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Jellyfin.Plugin.Init7Tv7.Catalog;
+using Jellyfin.Plugin.Init7Tv7.Streaming;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Model.LiveTv;
+using MediaBrowser.Model.Tasks;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.Init7Tv7.LiveTv;
+
+/// <summary>
+/// Adds the Init7 tuner and guide source to Live TV, loads the channel list at startup and leaves all
+/// multicast groups on shutdown.
+/// </summary>
+public sealed class LiveTvSetupService : IHostedService
+{
+    private const string LiveTvConfigKey = "livetv";
+    private const string RefreshGuideTaskKey = "RefreshGuide";
+
+    private readonly ITunerHostManager _tunerHostManager;
+    private readonly IConfigurationManager _config;
+    private readonly ITaskManager _taskManager;
+    private readonly ChannelCatalog _catalog;
+    private readonly ReceiverManager _receivers;
+    private readonly ILogger<LiveTvSetupService> _logger;
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly CancellationTokenSource _stopping = new();
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LiveTvSetupService"/> class.
+    /// </summary>
+    /// <param name="tunerHostManager">The tuner host manager.</param>
+    /// <param name="config">The configuration manager.</param>
+    /// <param name="taskManager">The task manager.</param>
+    /// <param name="catalog">The channel catalog.</param>
+    /// <param name="receivers">The receiver manager.</param>
+    /// <param name="logger">The logger.</param>
+    public LiveTvSetupService(
+        ITunerHostManager tunerHostManager,
+        IConfigurationManager config,
+        ITaskManager taskManager,
+        ChannelCatalog catalog,
+        ReceiverManager receivers,
+        ILogger<LiveTvSetupService> logger)
+    {
+        _tunerHostManager = tunerHostManager;
+        _config = config;
+        _taskManager = taskManager;
+        _catalog = catalog;
+        _receivers = receivers;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        _ = Task.Run(
+            async () =>
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5), _stopping.Token).ConfigureAwait(false);
+                    await _catalog.GetChannelsAsync(false, _stopping.Token).ConfigureAwait(false);
+                    if (Plugin.Instance?.Configuration.AutoSetup ?? true)
+                    {
+                        await EnsureSetupAsync(false, _stopping.Token).ConfigureAwait(false);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Init7 TV7: automatic setup failed");
+                }
+            },
+            CancellationToken.None);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        _stopping.Cancel();
+        _receivers.StopAll();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Makes sure the tuner and guide entries exist and are linked.
+    /// </summary>
+    /// <param name="queueRefresh">Whether to refresh the guide even if nothing changed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A text describing what was done.</returns>
+    public async Task<string> EnsureSetupAsync(bool queueRefresh, CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            bool changed = false;
+            var options = _config.GetConfiguration<LiveTvOptions>(LiveTvConfigKey);
+            var tuner = options.TunerHosts?.FirstOrDefault(t => string.Equals(t.Type, Init7TunerHost.TunerType, StringComparison.OrdinalIgnoreCase));
+            if (tuner is null)
+            {
+                tuner = await _tunerHostManager.SaveTunerHost(
+                    new TunerHostInfo
+                    {
+                        Type = Init7TunerHost.TunerType,
+                        FriendlyName = "Init7 TV7",
+                        Url = "https://api.init7.net/tvchannels.m3u",
+                        AllowStreamSharing = true,
+                        AllowFmp4TranscodingContainer = true,
+                        AllowHWTranscoding = true,
+                        ReadAtNativeFramerate = false,
+                        TunerCount = 0,
+                    },
+                    false).ConfigureAwait(false);
+                changed = true;
+                _logger.LogInformation("Init7 TV7: tuner added under Live TV");
+            }
+
+            options = _config.GetConfiguration<LiveTvOptions>(LiveTvConfigKey);
+            var providers = options.ListingProviders ?? Array.Empty<ListingsProviderInfo>();
+            var guide = providers.FirstOrDefault(p => string.Equals(p.Type, Init7GuideProvider.ProviderType, StringComparison.OrdinalIgnoreCase));
+            if (guide is null)
+            {
+                guide = new ListingsProviderInfo
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Type = Init7GuideProvider.ProviderType,
+                    ListingsId = "init7",
+                    Path = "init7",
+                    EnableAllTuners = false,
+                    EnabledTuners = new[] { tuner.Id },
+                };
+                options.ListingProviders = providers.Append(guide).ToArray();
+                _config.SaveConfiguration(LiveTvConfigKey, options);
+                changed = true;
+                _logger.LogInformation("Init7 TV7: guide source added under Live TV");
+            }
+            else if (!guide.EnableAllTuners && !(guide.EnabledTuners ?? Array.Empty<string>()).Contains(tuner.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                guide.EnabledTuners = (guide.EnabledTuners ?? Array.Empty<string>()).Append(tuner.Id).ToArray();
+                _config.SaveConfiguration(LiveTvConfigKey, options);
+                changed = true;
+            }
+
+            if (changed || queueRefresh)
+            {
+                QueueGuideRefresh();
+            }
+
+            return changed ? "Tuner und Programmführer wurden eingerichtet, der Programmführer wird aktualisiert." : "Tuner und Programmführer sind bereits eingerichtet.";
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Queues Jellyfin's guide refresh.
+    /// </summary>
+    /// <returns><c>true</c> if queued.</returns>
+    public bool QueueGuideRefresh()
+    {
+        var task = _taskManager.ScheduledTasks.FirstOrDefault(t => string.Equals(t.ScheduledTask.Key, RefreshGuideTaskKey, StringComparison.Ordinal));
+        if (task is null)
+        {
+            return false;
+        }
+
+        _taskManager.QueueScheduledTask(task.ScheduledTask, new TaskOptions());
+        _logger.LogInformation("Init7 TV7: guide refresh queued");
+        return true;
+    }
+}

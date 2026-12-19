@@ -1,0 +1,13 @@
+bin/
+obj/
+build/
+dist/
+artifacts/
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.user
+*.suo
+TestResults/
+release-notes.md
