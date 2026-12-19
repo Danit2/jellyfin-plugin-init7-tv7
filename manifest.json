@@ -3,6 +3,14 @@
     "guid": "54cf7b09-6327-4a53-8236-6604ed171d89",
     "versions": [
       {
+        "version": "1.0.4.0",
+        "changelog": "Version 1.0.3 wurde zurückgezogen, weil das Paket versehentlich den Stand von 1.0.2 enthielt.\n\n### Behoben\n\n- Schauen mehrere Geräte denselben Sender und beendet eines die Wiedergabe, läuft der Sender auf den anderen Geräten weiter.\n\n### Geändert\n\n- Neues Logo, überarbeitete Beschreibung und Einstellungsseite.\n- Releases werden automatisch erstellt, sobald eine neue Version auf `main` liegt. Version, Tag und Changelog werden vorher auf Übereinstimmung geprüft.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Danit2/jellyfin-plugin-init7-tv7/releases/download/v1.0.4/init7-tv7_1.0.4.0.zip",
+        "checksum": "60be38a2a529c4eefaa4aea8c026e1dc",
+        "timestamp": "2026-12-19T21:17:40Z"
+      },
+      {
         "version": "1.0.2.0",
         "changelog": "### Hinzugefügt\n\n- Logo für das Plugin, im Katalog und in der Plugin-Liste von Jellyfin.\n- Hinweis nach einem Update: Jellyfin lädt eine neue Plugin-Version erst nach einem Neustart und zeigt das selbst nirgends an. Das Plugin meldet ein installiertes Update jetzt den angemeldeten Administratoren, schreibt eine Warnung ins Log und zeigt in den Einstellungen die installierte und die laufende Version mit dem Knopf „Jellyfin jetzt neu starten“.\n- Neue Einstellung „Nach einem Plugin-Update automatisch neu starten, sobald Jellyfin frei ist“ (Standard: an). Jellyfin startet erst neu, wenn drei Minuten lang nichts abgespielt oder aufgenommen wird, keine Aufnahme in den nächsten 10 Minuten ansteht und keine geplante Aufgabe läuft. Lädt Jellyfin die neue Version danach nicht, gibt es für sie keinen zweiten automatischen Neustart.\n- Bilder zu den Sendungen im Programmführer. Init7 liefert selbst keine, darum lassen sie sich aus einer zusätzlichen XMLTV-Quelle übernehmen (Adresse oder Datei, auch `.gz`). Das Plugin nimmt daraus nur die Bilder und ordnet sie über Sender, Startzeit und Titel den Init7-Sendungen zu. Die Quelle wird alle 12 Stunden neu geladen, eine geänderte Einstellung aktualisiert den Programmführer sofort. Die Statusseite zeigt, wie viele Sendungen und Sender ein Bild haben.\n- Die Statusseite zeigt die laufende Plugin-Version.\n\n### Behoben\n\n- Nach einem Empfangsunterbruch blieb die Wiedergabe hängen: Die Zeitstempel sprangen um die Länge der Lücke, und der Player wartete an diesem Sprung. Jetzt geht der Stream nach einer Lücke am nächsten Keyframe weiter, und alle folgenden Zeitstempel (PCR, PTS, DTS) werden um die Lücke zurückgesetzt. Der Player sieht einen Stream, der kurz pausiert hat.\n- Nach einer Lücke kamen zuerst Bruchstücke eines Bildes ohne Keyframe, was Decoder-Fehler und Artefakte gab. Diese Pakete werden bis zum nächsten Keyframe verworfen.\n\n### Geändert\n\n- Erneute Anmeldung an der Multicast-Gruppe schon nach 2 statt 5 Sekunden ohne Daten. Weitere Versuche folgen frühestens nach 15 Sekunden, weil jedes Verlassen die Wartezeit im Netz neu starten kann. Eine langsame erste Anmeldung wird nicht mehr unterbrochen. Wer den alten Standardwert 5 hatte, bekommt beim Update automatisch 2.\n- Ein Unterbruch wird erst als Lücke gezählt, wenn Pakete wirklich fehlen (Continuity Counter oder Zeitstempel springen). Hat nur der Empfangs-Thread kurz gewartet, ändert sich nichts.\n- Im Log steht, wann die Daten nach einem Unterbruch zurückkommen (`back after … ms`). Die Statusseite zeigt pro Sender die Lücken und die überbrückte Zeit.\n- Neue Einstellung „Empfangslücken überbrücken“ (Standard: an).\n- Stream-Informationen werden 30 Tage statt 72 Stunden wiederverwendet. Weil bei jedem Start geprüft wird, ob Bildformat und Tonspuren noch stimmen, braucht es seltener eine neue Probe. Wer den alten Standardwert hatte, bekommt den neuen automatisch.",
         "targetAbi": "12.0.0.0",
@@ -28,8 +36,8 @@
       }
     ],
     "name": "Init7 TV7",
-    "description": "Eigener Live-TV-Tuner für Init7 TV7. Empfängt die Multicast-Streams direkt, ohne udpxy, startet sauber an einem Keyframe, hält den letzten Sender warm, liefert den Programmführer direkt aus der Init7-API (ohne XMLTV) und benennt Tonspuren wie Audiodeskription und klare Sprache. Aufnahmen laufen über den eingebauten DVR von Jellyfin.",
-    "overview": "Init7 TV7 Multicast direkt in Jellyfin: Sender, Programmführer, Aufnahmen, Full HD.",
+    "description": "Live-TV-Tuner für Init7 TV7. Empfängt die Sender direkt per Multicast, lädt den Programmführer von Init7 und bietet die SRG-Sender in Full HD an. Aufnahmen laufen über den DVR von Jellyfin. Inoffiziell und nur an einem Init7-Anschluss nutzbar.",
+    "overview": "Init7 TV7 per Multicast in Jellyfin: Sender, Programmführer und Aufnahmen.",
     "owner": "Danit2",
     "category": "Live TV",
     "imageUrl": "https://raw.githubusercontent.com/Danit2/jellyfin-plugin-init7-tv7/main/images/logo.png"
