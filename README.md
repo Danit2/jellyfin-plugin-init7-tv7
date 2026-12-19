@@ -135,8 +135,11 @@ Pro Multicast-Gruppe gibt es genau einen Empfänger, egal wie viele Geräte zusc
 
 ## Wie nah am Live-Signal?
 
-- **Zuhause mit Direktwiedergabe** (Geräte, die MPEG-TS abspielen): nur wenige Sekunden hinter dem Multicast.
-- **Mit Transkodierung (HLS)**: Jellyfin schneidet 3-Sekunden-Stücke und wartet, bis drei davon fertig sind. Dazu kommt der Puffer des Clients. Realistisch sind das 10 bis 15 Sekunden. Das legt Jellyfin selbst fest. Das Plugin verkürzt den Teil davor: kein udpxy, Start am Keyframe, keine 3-Sekunden-Probe und ein gehaltener letzter Sender.
+- **Direktwiedergabe** (Geräte, die MPEG-TS abspielen, z. B. ein LG-TV mit Jellyfin): etwa 2 Sekunden hinter dem Multicast, das ist der Puffer des Players.
+- **HLS im Browser** (auch wenn nur der Ton umgewandelt wird): Jellyfin schneidet 3-Sekunden-Stücke, der Player startet, sobald das erste fertig ist. Zusammen etwa 5 Sekunden.
+- **Apple-Geräte** (Jellyfin iOS, Safari): Jellyfin nimmt 6-Sekunden-Stücke und wartet auf zwei davon, der Apple-Player hält zusätzlich Abstand zum Live-Rand. Das sind 15 Sekunden und mehr, unterwegs kommt der Puffer fürs Mobilnetz dazu.
+
+Die Stücklänge legt Jellyfin fest. Das Plugin verkürzt den Teil davor: kein udpxy, Start am Keyframe, keine 3-Sekunden-Probe und ein gehaltener letzter Sender.
 
 ## Fehlersuche
 
@@ -148,6 +151,7 @@ Pro Multicast-Gruppe gibt es genau einen Empfänger, egal wie viele Geräte zusc
 - **Falsche Tonspur oder falsches Bildformat** nach einer Senderänderung: **Stream-Informationen löschen** drücken.
 - **Programmführer leer**: Im Log nach `Init7 TV7: guide updated, … programmes` suchen. Steht dort eine Warnung zu `epg/`, kann der Server die Init7-API nicht richtig lesen. Danach auf der Einstellungsseite **Sender und Programm neu laden** drücken.
 - **Wiedergabe bricht sofort ab** mit `has no subtitle cache` im Log: Das betraf Version 1.0.0, als Videotext als Untertitel angeboten wurde. Ab 1.0.1 werden beim Live-Schauen keine Untertitel mehr angeboten.
+- **„Jellyfin closed …, but … player(s) still read it“** im Log: Jellyfin hat einen Sender geschlossen, den noch ein Gerät abspielt. Das passiert, wenn Jellyfin die Zuschauer zu niedrig zählt, etwa nachdem ein Handy unterwegs kurz die Verbindung verloren hat. Ab 1.0.3 läuft der Sender auf dem anderen Gerät weiter, bis es selbst stoppt.
 - Log-Einträge des Plugins beginnen mit `Init7 TV7:`.
 
 ## Entwicklung

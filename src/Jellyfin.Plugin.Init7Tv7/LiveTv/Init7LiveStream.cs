@@ -20,14 +20,22 @@ namespace Jellyfin.Plugin.Init7Tv7.LiveTv;
 /// </summary>
 public sealed class Init7LiveStream : ILiveStream, IDirectStreamProvider
 {
+    /// <summary>A player that has not read for this long counts as gone once Jellyfin has closed the stream.</summary>
+    private const long MaxReaderIdleMs = 60_000;
+
+    private static readonly TimeSpan IdleCheckInterval = TimeSpan.FromSeconds(15);
+
     private readonly Init7Channel _channel;
     private readonly ReceiverManager _receivers;
     private readonly MediaInfoService _mediaInfo;
     private readonly IServerApplicationHost _appHost;
     private readonly ILogger _logger;
     private readonly object _lock = new();
+    private readonly ReaderTracker _readers = new();
     private MulticastReceiver? _receiver;
+    private Timer? _idleTimer;
     private bool _closed;
+    private bool _deferralLogged;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Init7LiveStream"/> class.
@@ -149,7 +157,7 @@ public sealed class Init7LiveStream : ILiveStream, IDirectStreamProvider
         MulticastReceiver? receiver;
         lock (_lock)
         {
-            receiver = _receiver;
+            receiver = _closed ? null : _receiver;
         }
 
         if (receiver is null)
@@ -157,28 +165,36 @@ public sealed class Init7LiveStream : ILiveStream, IDirectStreamProvider
             throw new ObjectDisposedException(nameof(Init7LiveStream));
         }
 
-        return receiver.CreateReader();
+        var handle = _readers.Add(Environment.TickCount64);
+        return new TrackedReader(receiver.CreateReader(), handle, OnReaderClosed);
     }
 
     /// <inheritdoc />
     public Task Close()
     {
-        MulticastReceiver? receiver;
         lock (_lock)
         {
             if (_closed)
             {
                 return Task.CompletedTask;
             }
-
-            _closed = true;
-            receiver = _receiver;
         }
 
-        if (receiver is not null)
+        if (_readers.RequestClose())
         {
-            var config = Plugin.Instance?.Configuration ?? new Configuration.PluginConfiguration();
-            _receivers.Release(receiver, config.KeepAliveSeconds, config.MaxWarmChannels);
+            Release();
+            return Task.CompletedTask;
+        }
+
+        // Jellyfin's consumer count can be too low (a phone that lost its web socket is counted out twice),
+        // so it may close a stream another device still plays. Keep the channel while players still read.
+        // Usually the last reader closes a moment later anyway; the timer only reports and cleans up.
+        lock (_lock)
+        {
+            if (_idleTimer is null && !_closed)
+            {
+                _idleTimer = new Timer(_ => CheckIdleReaders(), null, IdleCheckInterval, IdleCheckInterval);
+            }
         }
 
         return Task.CompletedTask;
@@ -188,5 +204,137 @@ public sealed class Init7LiveStream : ILiveStream, IDirectStreamProvider
     public void Dispose()
     {
         Close().GetAwaiter().GetResult();
+    }
+
+    private void OnReaderClosed(ReaderTracker.Handle handle)
+    {
+        if (_readers.Remove(handle))
+        {
+            if (Volatile.Read(ref _deferralLogged))
+            {
+                _logger.LogInformation("Init7 TV7: the last player of {Name} stopped, channel released", _channel.Name);
+            }
+
+            Release();
+        }
+    }
+
+    private void CheckIdleReaders()
+    {
+        int readers = _readers.Count;
+        if (readers > 0 && !Volatile.Read(ref _deferralLogged))
+        {
+            Volatile.Write(ref _deferralLogged, true);
+            _logger.LogInformation(
+                "Init7 TV7: Jellyfin closed {Name}, but {Readers} player(s) still read it; the channel stays joined until they stop",
+                _channel.Name,
+                readers);
+        }
+
+        if (_readers.ReleaseIdle(Environment.TickCount64, MaxReaderIdleMs, out int dropped))
+        {
+            _logger.LogInformation(
+                "Init7 TV7: {Readers} player(s) of {Name} stopped reading, channel released",
+                dropped,
+                _channel.Name);
+            Release();
+        }
+    }
+
+    private void Release()
+    {
+        MulticastReceiver? receiver;
+        lock (_lock)
+        {
+            if (_closed)
+            {
+                return;
+            }
+
+            _closed = true;
+            receiver = _receiver;
+            _idleTimer?.Dispose();
+            _idleTimer = null;
+        }
+
+        if (receiver is not null)
+        {
+            var config = Plugin.Instance?.Configuration ?? new Configuration.PluginConfiguration();
+            _receivers.Release(receiver, config.KeepAliveSeconds, config.MaxWarmChannels);
+        }
+    }
+
+    /// <summary>
+    /// A reader handed to Jellyfin (direct play, ffmpeg or a recording) that reports reads and its end.
+    /// </summary>
+    private sealed class TrackedReader : Stream
+    {
+        private readonly Stream _inner;
+        private readonly ReaderTracker.Handle _handle;
+        private readonly Action<ReaderTracker.Handle> _onClosed;
+        private int _disposed;
+
+        public TrackedReader(Stream inner, ReaderTracker.Handle handle, Action<ReaderTracker.Handle> onClosed)
+        {
+            _inner = inner;
+            _handle = handle;
+            _onClosed = onClosed;
+        }
+
+        public override bool CanRead => _inner.CanRead;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            _handle.Touch(Environment.TickCount64);
+            return _inner.Read(buffer, offset, count);
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            _handle.Touch(Environment.TickCount64);
+            return _inner.Read(buffer);
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            _handle.Touch(Environment.TickCount64);
+            return _inner.ReadAsync(buffer, cancellationToken);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                _inner.Dispose();
+                _onClosed(_handle);
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }

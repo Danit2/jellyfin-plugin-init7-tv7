@@ -5,6 +5,12 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-19
+
+### Behoben
+
+- Ein Sender brach auf einem Gerät ab, sobald ein anderes Gerät denselben Sender beendete. Jellyfin zählt die Zuschauer eines Live-Streams manchmal zu niedrig, zum Beispiel wenn ein Handy unterwegs kurz die Verbindung verliert und seinen Stopp danach doppelt meldet. Jellyfin schliesst den Stream dann, obwohl noch ein Gerät schaut. Das Plugin hält den Sender jetzt so lange, wie ein Player den Stream tatsächlich liest (Direct Play, ffmpeg oder Aufnahme). Ein Player, der 60 Sekunden lang nichts mehr liest, zählt nicht mehr, damit ein hängender Player den Sender nicht ewig belegt. Das Log meldet solche Fälle mit „Jellyfin closed …, but … player(s) still read it“.
+
 ## [1.0.2] - 2026-12-19
 
 ### Hinzugefügt
@@ -58,7 +64,8 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 - Einstellungsseite auf Deutsch mit Status: Init7-Freigabe, Sender, Programmführer und aktive Sender mit Bitrate, Format, Verlusten und Startzeit.
 - GitHub-Workflows für Build/Test und Releases mit automatisch gepflegter `manifest.json` als Jellyfin-Plugin-Repository.
 
-[Unreleased]: ../../compare/v1.0.2...HEAD
+[Unreleased]: ../../compare/v1.0.3...HEAD
+[1.0.3]: ../../compare/v1.0.2...v1.0.3
 [1.0.2]: ../../compare/v1.0.1...v1.0.2
 [1.0.1]: ../../compare/v1.0.0...v1.0.1
 [1.0.0]: ../../releases/tag/v1.0.0
