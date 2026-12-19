@@ -1,12 +1,15 @@
 name: Release
 
-# Push a tag like v1.0.0 (or create a release with that tag on GitHub). The workflow builds and tests
-# the plugin, attaches the zip to the GitHub release and adds the version to manifest.json, so Jellyfin
-# can install and update the plugin from this repository.
+# A release is created when a new version in Directory.Build.props reaches main, or when a tag such as
+# v1.2.3 is pushed. Tag, project version and CHANGELOG.md have to agree. The workflow tests and builds
+# the plugin, publishes the zip as a GitHub release and adds it to manifest.json.
 
 on:
   push:
+    branches: [main]
+    paths: ['Directory.Build.props']
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -24,28 +27,41 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Version
+        id: v
+        run: |
+          VERSION="$(python3 scripts/release_check.py --print-version)"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$VERSION"
+          fi
+          python3 scripts/release_check.py --tag "$TAG"
+          if [[ "$GITHUB_REF" != refs/tags/* ]] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "Release $TAG exists already."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Set up .NET
+        if: steps.v.outputs.skip != 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Version from tag
-        id: v
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-            echo "Tag $GITHUB_REF_NAME is not a version like v1.2.3" >&2
-            exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
       - name: Test
+        if: steps.v.outputs.skip != 'true'
         run: dotnet test --configuration Release --logger "console;verbosity=normal"
 
       - name: Release notes
+        if: steps.v.outputs.skip != 'true'
         run: python3 scripts/changelog.py --version "${{ steps.v.outputs.version }}" > release-notes.md
 
       - name: Package
+        if: steps.v.outputs.skip != 'true'
         id: pkg
         run: >
           python3 scripts/package.py
@@ -54,24 +70,28 @@ jobs:
           --owner "${{ github.repository_owner }}"
 
       - name: Publish GitHub release
+        if: steps.v.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
         run: |
-          TAG="$GITHUB_REF_NAME"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "${{ steps.pkg.outputs.zip }}" "${{ steps.pkg.outputs.zip }}.md5" --clobber
             gh release edit "$TAG" --notes-file release-notes.md
           else
             gh release create "$TAG" "${{ steps.pkg.outputs.zip }}" "${{ steps.pkg.outputs.zip }}.md5" \
+              --target "$GITHUB_SHA" \
               --title "Init7 TV7 ${{ steps.v.outputs.version }}" \
               --notes-file release-notes.md
           fi
 
       - name: Update manifest.json
+        if: steps.v.outputs.skip != 'true'
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ steps.v.outputs.tag }}
         run: |
-          URL="https://github.com/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/${{ steps.pkg.outputs.zip_name }}"
+          URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${{ steps.pkg.outputs.zip_name }}"
           git fetch origin "$DEFAULT_BRANCH"
           git checkout "$DEFAULT_BRANCH"
           git reset --hard "origin/$DEFAULT_BRANCH"
@@ -89,6 +109,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "manifest.json unchanged"
           else
-            git commit -m "Plugin repository: ${GITHUB_REF_NAME}"
+            git commit -m "Plugin repository: ${TAG}"
             git push origin "HEAD:$DEFAULT_BRANCH"
           fi

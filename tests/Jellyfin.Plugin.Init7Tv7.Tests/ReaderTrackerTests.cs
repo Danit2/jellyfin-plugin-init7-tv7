@@ -18,14 +18,14 @@ public class ReaderTrackerTests
     public void ReadersKeepTheStreamAfterJellyfinClosedIt()
     {
         var tracker = new ReaderTracker();
-        var laptop = tracker.Add(0);
-        var tv = tracker.Add(0);
+        var first = tracker.Add(0);
+        var second = tracker.Add(0);
 
         Assert.False(tracker.RequestClose());
-        Assert.False(tracker.Remove(laptop));
+        Assert.False(tracker.Remove(first));
         Assert.Equal(1, tracker.Count);
-        Assert.True(tracker.Remove(tv));
-        Assert.False(tracker.Remove(tv));
+        Assert.True(tracker.Remove(second));
+        Assert.False(tracker.Remove(second));
     }
 
     [Fact]

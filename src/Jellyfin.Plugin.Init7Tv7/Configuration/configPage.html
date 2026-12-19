@@ -23,7 +23,7 @@
                 </style>
 
                 <h2 class="sectionTitle">Init7 TV7</h2>
-                <p>Init7-Multicast direkt in Jellyfin: Senderliste, Programmführer, Aufnahmen und Full HD (HEVC). Nicht offiziell von Init7.</p>
+                <p>Init7 TV7 per Multicast: Sender, Programmführer und Aufnahmen. Inoffiziell, nicht von Init7.</p>
 
                 <div class="i7-update" id="i7Update">
                     <p id="i7UpdateText"></p>
@@ -42,7 +42,7 @@
                         <button is="emby-button" type="button" class="raised emby-button" id="i7BtnClear"><span>Stream-Informationen löschen</span></button>
                     </div>
                     <h3 style="margin-top:1.5em">Aktive Sender</h3>
-                    <div id="i7Receivers"><p>Keine.</p></div>
+                    <div id="i7Receivers"><p>Kein Sender aktiv.</p></div>
                 </div>
 
                 <form id="Init7Tv7ConfigForm">
@@ -58,16 +58,16 @@
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="RestartWhenIdleAfterUpdate" type="checkbox" is="emby-checkbox" />
-                                <span>Nach einem Plugin-Update automatisch neu starten, sobald Jellyfin frei ist</span>
+                                <span>Nach einem Update automatisch neu starten</span>
                             </label>
-                            <div class="fieldDescription checkboxFieldDescription">Eine neue Version wird erst nach einem Neustart von Jellyfin aktiv. Mit dieser Option startet Jellyfin von selbst neu, sobald nichts abgespielt oder aufgenommen wird, keine Aufnahme in den nächsten 10 Minuten ansteht und keine geplante Aufgabe läuft. Ohne sie erscheint nur ein Hinweis.</div>
+                            <div class="fieldDescription checkboxFieldDescription">Eine neue Version wird erst nach einem Neustart aktiv. Jellyfin startet dann von selbst neu, sobald niemand schaut, keine Aufnahme läuft oder in den nächsten 10 Minuten beginnt und keine geplante Aufgabe läuft. Ausgeschaltet erscheint nur ein Hinweis.</div>
                         </div>
                     </div>
 
                     <div class="i7-section">
                         <h3>Sender</h3>
                         <div class="selectContainer">
-                            <label class="selectLabel" for="FhdMode">Full HD (HEVC 1080p50) der SRG-Sender</label>
+                            <label class="selectLabel" for="FhdMode">Full HD der SRG-Sender (HEVC 1080p50)</label>
                             <select is="emby-select" id="FhdMode" class="emby-select-withcolor emby-select">
                                 <option value="Replace">Ersetzt die 720p-Version</option>
                                 <option value="Separate">Als zusätzlicher Sender</option>
@@ -119,7 +119,7 @@
                                 <input id="BridgeGaps" type="checkbox" is="emby-checkbox" />
                                 <span>Empfangslücken überbrücken</span>
                             </label>
-                            <div class="fieldDescription checkboxFieldDescription">Nach einem Ausfall geht es am nächsten Keyframe mit fortlaufenden Zeitstempeln weiter. Der Player wartet kurz, statt an einem Zeitsprung hängen zu bleiben.</div>
+                            <div class="fieldDescription checkboxFieldDescription">Nach einem kurzen Ausfall läuft die Wiedergabe am nächsten Keyframe weiter, statt hängen zu bleiben.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="MulticastInterface">Netzwerkschnittstelle (IPv4-Adresse)</label>
@@ -129,7 +129,7 @@
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="StartAtKeyframe" type="checkbox" is="emby-checkbox" />
-                                <span>Wiedergabe sauber an einem Keyframe beginnen</span>
+                                <span>Wiedergabe an einem Keyframe beginnen</span>
                             </label>
                             <div class="fieldDescription checkboxFieldDescription">Vermeidet Bildfehler und Tonversatz am Anfang.</div>
                         </div>
@@ -156,7 +156,7 @@
                         <div class="checkboxContainer">
                             <label class="emby-checkbox-label">
                                 <input id="RemoveAudioDescription" type="checkbox" is="emby-checkbox" />
-                                <span>Audiodeskription ganz entfernen</span>
+                                <span>Audiodeskription entfernen</span>
                             </label>
                         </div>
                         <div class="checkboxContainer">
@@ -164,7 +164,7 @@
                                 <input id="KeepSubtitlesInRecordings" type="checkbox" is="emby-checkbox" />
                                 <span>DVB-Untertitel und Videotext in Aufnahmen behalten</span>
                             </label>
-                            <div class="fieldDescription checkboxFieldDescription">Beim Live-Schauen kann Jellyfin sie nicht anzeigen, dort werden sie nie angeboten.</div>
+                            <div class="fieldDescription checkboxFieldDescription">Beim Live-Schauen zeigt Jellyfin sie nicht an.</div>
                         </div>
                     </div>
 
@@ -175,14 +175,14 @@
                                 <input id="AllowDirectPlay" type="checkbox" is="emby-checkbox" />
                                 <span>Direktwiedergabe erlauben</span>
                             </label>
-                            <div class="fieldDescription checkboxFieldDescription">Geräte, die MPEG-TS selbst abspielen, bekommen den Stream unverändert und am nächsten am Live-Signal.</div>
+                            <div class="fieldDescription checkboxFieldDescription">Geräte, die MPEG-TS abspielen, bekommen den Stream unverändert. Das ist am nächsten am Live-Signal.</div>
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="AllowDirectStream" type="checkbox" is="emby-checkbox" />
                                 <span>Direct Stream (Remux in eine Datei) erlauben</span>
                             </label>
-                            <div class="fieldDescription checkboxFieldDescription">Aus lassen: Jellyfin nutzt dann HLS und kopiert Bild und Ton trotzdem, wenn das Gerät sie kann.</div>
+                            <div class="fieldDescription checkboxFieldDescription">Normalerweise aus lassen. Jellyfin verwendet dann HLS und kopiert Bild und Ton, wenn das Gerät sie abspielen kann.</div>
                         </div>
                         <div class="checkboxContainer">
                             <label class="emby-checkbox-label">
@@ -193,7 +193,7 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="AnalyzeDurationMs">ffmpeg-Analysedauer beim Abspielen (ms)</label>
                             <input id="AnalyzeDurationMs" type="number" is="emby-input" min="200" max="10000" />
-                            <div class="fieldDescription">Kürzer = schnellerer Start. Der Stream beginnt mit PAT, PMT und Keyframe, daher reichen 1000 ms.</div>
+                            <div class="fieldDescription">Kürzer bedeutet schnellerer Start. 1000 ms reichen, weil der Stream an einem Keyframe beginnt.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="ProbeSeconds">Probe-Dauer (Sekunden)</label>
@@ -220,9 +220,9 @@
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="AllProgramsAsSeries" type="checkbox" is="emby-checkbox" />
-                                <span>Jede Sendung (ausser Filme) als Serie aufnehmbar</span>
+                                <span>Jede Sendung als Serie aufnehmbar</span>
                             </label>
-                            <div class="fieldDescription checkboxFieldDescription">So lassen sich auch „Tagesschau“ oder „10vor10“ als Serie aufnehmen, obwohl Init7 keine Folgennummer liefert.</div>
+                            <div class="fieldDescription checkboxFieldDescription">Auch Sendungen ohne Folgennummer wie die Tagesschau lassen sich als Serie aufnehmen. Filme sind ausgenommen.</div>
                         </div>
                         <div class="checkboxContainer">
                             <label class="emby-checkbox-label">
@@ -237,9 +237,9 @@
                             </label>
                         </div>
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="PictureXmltvUrl">Bilder aus einer XMLTV-Quelle (optional)</label>
+                            <label class="inputLabel inputLabelUnfocused" for="PictureXmltvUrl">Bilder aus einer XMLTV-Quelle</label>
                             <input id="PictureXmltvUrl" type="text" is="emby-input" placeholder="https://… /tv7_epg.xml.gz" />
-                            <div class="fieldDescription">Init7 liefert im Programmführer keine Bilder. Hier lässt sich eine XMLTV-Datei der gleichen Sender angeben (Adresse oder voller Pfad, auch .gz). Das Plugin übernimmt daraus nur die Bilder und ordnet sie über Sender, Startzeit und Titel zu. Wird alle 12 Stunden neu geladen.</div>
+                            <div class="fieldDescription">Init7 liefert keine Bilder. Hier kann eine XMLTV-Datei mit denselben Sendern angegeben werden (Adresse oder Pfad, auch .gz). Daraus werden nur die Bilder übernommen. Die Datei wird alle 12 Stunden neu geladen.</div>
                         </div>
                     </div>
 
@@ -343,7 +343,7 @@
                             '<span>Init7-Freigabe</span><span>' + access + (s.Ip ? ' (IP ' + esc(s.Ip) + ')' : '') + '</span>' +
                             '<span>Sender</span><span>' + esc(s.Channels) + ' (davon ' + esc(s.FhdChannels) + ' in Full HD), geladen ' + esc(formatDate(s.ChannelsLoadedUtc)) + '</span>' +
                             '<span>Programmführer</span><span>' + esc(s.GuidePrograms) + ' Sendungen, geladen ' + esc(formatDate(s.GuideLoadedUtc)) + '</span>' +
-                            '<span>Gespeicherte Stream-Infos</span><span>' + esc(s.CachedMediaInfo) + '</span>' +
+                            '<span>Gespeicherte Stream-Informationen</span><span>' + esc(s.CachedMediaInfo) + '</span>' +
                             (s.PictureSource
                                 ? '<span>Bilder</span><span>' + (s.PictureError ? '<span class="i7-bad">' + esc(s.PictureError) + '</span> ' : '') +
                                     esc(s.PicturePrograms) + ' Sendungen auf ' + esc(s.PictureChannels) + ' Sendern, geladen ' + esc(formatDate(s.PicturesLoadedUtc)) + '</span>'
@@ -351,7 +351,7 @@
                             '<span>Plugin-Version</span><span>' + esc(s.Version) + (s.PendingVersion ? ' <span class="i7-bad">(' + esc(s.PendingVersion) + ' wartet auf Neustart)</span>' : '') + '</span>';
 
                         if (!s.Receivers || s.Receivers.length === 0) {
-                            el('i7Receivers').innerHTML = '<p>Keine.</p>';
+                            el('i7Receivers').innerHTML = '<p>Kein Sender aktiv.</p>';
                             return;
                         }
 

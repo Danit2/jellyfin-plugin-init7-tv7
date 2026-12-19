@@ -38,7 +38,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override Guid Id => Guid.Parse(PluginGuid);
 
     /// <inheritdoc />
-    public override string Description => "Init7 TV7 multicast directly in Jellyfin: channels, programme guide, recordings, Full HD (HEVC).";
+    public override string Description => "Init7 TV7 per Multicast in Jellyfin: Sender, Programmführer und Aufnahmen.";
 
     /// <inheritdoc />
     public IEnumerable<PluginPageInfo> GetPages()

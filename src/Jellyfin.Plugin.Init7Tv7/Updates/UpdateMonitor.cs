@@ -136,8 +136,8 @@ public sealed class UpdateMonitor : IHostedService, IDisposable
         var command = new GeneralCommand { Name = GeneralCommandType.DisplayMessage };
         command.Arguments["Header"] = "Init7 TV7";
         command.Arguments["Text"] = AutoRestartAllowed(version)
-            ? string.Format(CultureInfo.InvariantCulture, "Version {0} ist installiert. Jellyfin startet automatisch neu, sobald nichts abgespielt, aufgenommen oder geplant ausgeführt wird. Bis dahin läuft {1}.", Format(version), Format(RunningVersion))
-            : string.Format(CultureInfo.InvariantCulture, "Version {0} ist installiert, aktiv wird sie erst nach einem Neustart von Jellyfin (Dashboard → Neu starten). Bis dahin läuft {1}.", Format(version), Format(RunningVersion));
+            ? string.Format(CultureInfo.InvariantCulture, "Version {0} ist installiert. Jellyfin startet automatisch neu, sobald nichts mehr läuft. Bis dahin bleibt {1} aktiv.", Format(version), Format(RunningVersion))
+            : string.Format(CultureInfo.InvariantCulture, "Version {0} ist installiert und wird nach einem Neustart von Jellyfin aktiv. Bis dahin bleibt {1} aktiv.", Format(version), Format(RunningVersion));
         command.Arguments["TimeoutMs"] = "15000";
         return command;
     }
