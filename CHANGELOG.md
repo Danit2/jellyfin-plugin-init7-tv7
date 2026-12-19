@@ -5,6 +5,20 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-19
+
+### Behoben
+
+- Nach einem Empfangsunterbruch blieb die Wiedergabe hängen: Die Zeitstempel sprangen um die Länge der Lücke, und der Player wartete an diesem Sprung. Jetzt geht der Stream nach einer Lücke am nächsten Keyframe weiter, und alle folgenden Zeitstempel (PCR, PTS, DTS) werden um die Lücke zurückgesetzt. Der Player sieht einen Stream, der kurz pausiert hat.
+- Nach einer Lücke kamen zuerst Bruchstücke eines Bildes ohne Keyframe, was Decoder-Fehler und Artefakte gab. Diese Pakete werden bis zum nächsten Keyframe verworfen.
+
+### Geändert
+
+- Erneute Anmeldung an der Multicast-Gruppe schon nach 2 statt 5 Sekunden ohne Daten. Weitere Versuche folgen frühestens nach 15 Sekunden, weil jedes Verlassen die Wartezeit im Netz neu starten kann. Eine langsame erste Anmeldung wird nicht mehr unterbrochen. Wer den alten Standardwert 5 hatte, bekommt beim Update automatisch 2.
+- Ein Unterbruch wird erst als Lücke gezählt, wenn Pakete wirklich fehlen (Continuity Counter oder Zeitstempel springen). Hat nur der Empfangs-Thread kurz gewartet, ändert sich nichts.
+- Im Log steht, wann die Daten nach einem Unterbruch zurückkommen (`back after … ms`). Die Statusseite zeigt pro Sender die Lücken und die überbrückte Zeit.
+- Neue Einstellung „Empfangslücken überbrücken“ (Standard: an).
+
 ## [1.0.1] - 2026-12-19
 
 ### Behoben
@@ -35,6 +49,7 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 - Einstellungsseite auf Deutsch mit Status: Init7-Freigabe, Sender, Programmführer und aktive Sender mit Bitrate, Format, Verlusten und Startzeit.
 - GitHub-Workflows für Build/Test und Releases mit automatisch gepflegter `manifest.json` als Jellyfin-Plugin-Repository.
 
-[Unreleased]: ../../compare/v1.0.1...HEAD
+[Unreleased]: ../../compare/v1.0.2...HEAD
+[1.0.2]: ../../compare/v1.0.1...v1.0.2
 [1.0.1]: ../../compare/v1.0.0...v1.0.1
 [1.0.0]: ../../releases/tag/v1.0.0

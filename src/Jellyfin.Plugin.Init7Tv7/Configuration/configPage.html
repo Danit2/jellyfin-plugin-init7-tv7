@@ -97,6 +97,14 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="RejoinAfterSeconds">Neu verbinden nach (Sekunden ohne Daten)</label>
                             <input id="RejoinAfterSeconds" type="number" is="emby-input" min="2" max="60" />
+                            <div class="fieldDescription">Nur für Sender, die schon Daten geliefert haben. Weitere Versuche folgen frühestens nach 15 Sekunden.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="BridgeGaps" type="checkbox" is="emby-checkbox" />
+                                <span>Empfangslücken überbrücken</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Nach einem Ausfall geht es am nächsten Keyframe mit fortlaufenden Zeitstempeln weiter. Der Player wartet kurz, statt an einem Zeitsprung hängen zu bleiben.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="MulticastInterface">Netzwerkschnittstelle (IPv4-Adresse)</label>
@@ -238,7 +246,7 @@
             (function () {
                 var pluginId = '54cf7b09-6327-4a53-8236-6604ed171d89';
                 var page = document.querySelector('#Init7Tv7ConfigPage');
-                var checkboxes = ['AutoSetup', 'StartAtKeyframe', 'AccessibilityAudioLast', 'PreferSurroundAudio', 'RemoveAudioDescription', 'KeepSubtitlesInRecordings', 'AllowDirectPlay', 'AllowDirectStream', 'AllowFmp4', 'AllProgramsAsSeries', 'ExtendedDescriptions'];
+                var checkboxes = ['AutoSetup', 'StartAtKeyframe', 'AccessibilityAudioLast', 'PreferSurroundAudio', 'RemoveAudioDescription', 'KeepSubtitlesInRecordings', 'BridgeGaps', 'AllowDirectPlay', 'AllowDirectStream', 'AllowFmp4', 'AllProgramsAsSeries', 'ExtendedDescriptions'];
                 var integers = ['SocketBufferMegabytes', 'RingBufferMegabytes', 'KeepAliveSeconds', 'MaxWarmChannels', 'RejoinAfterSeconds', 'StartTimeoutMs', 'AnalyzeDurationMs', 'ProbeCacheHours', 'FallbackBitrateMbit', 'EpgDays'];
                 var decimals = ['ProbeSeconds'];
                 var texts = ['FhdMode', 'LanguageOrder', 'HiddenGroups', 'MulticastInterface', 'ApiBaseUrl', 'M3uUrl', 'FhdM3uUrl'];
@@ -290,6 +298,7 @@
                                 '<td>' + esc(r.Video) + '<br><small>' + esc(r.AudioTracks) + ' Tonspuren</small></td>' +
                                 '<td>' + esc(r.ContinuityErrors) + ' / ' + esc(r.TransportErrors) + '</td>' +
                                 '<td>' + esc(r.ReaderSkips) + ' / ' + esc(r.Rejoins) + '</td>' +
+                                '<td>' + esc(r.Gaps) + (r.Gaps > 0 ? '<br><small>' + esc(r.BridgedSeconds) + ' s</small>' : '') + '</td>' +
                                 '<td>' + (r.StartLatencyMs >= 0 ? esc(r.StartLatencyMs) + ' ms' : '–') + '</td>' +
                                 '<td>' + esc(r.SocketBufferKib) + ' KiB</td>' +
                                 '</tr>';
@@ -299,6 +308,7 @@
                             '<th>Sender</th><th>Nutzung</th><th>Bitrate</th><th>Format</th>' +
                             '<th title="Verlorene Pakete / fehlerhafte Pakete">Verluste</th>' +
                             '<th title="Übersprungen / neu verbunden">Sprünge</th>' +
+                            '<th title="Empfangslücken / überbrückte Zeit">Lücken</th>' +
                             '<th title="Zeit bis zum ersten Keyframe">Start</th><th>Puffer</th>' +
                             '</tr></thead><tbody>' + rows + '</tbody></table>';
                     }, function () {

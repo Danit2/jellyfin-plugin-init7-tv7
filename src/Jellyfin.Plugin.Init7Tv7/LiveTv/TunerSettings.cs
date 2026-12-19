@@ -40,6 +40,7 @@ public static class TunerSettings
                 StartAtKeyframe = config.StartAtKeyframe,
                 StartTimeoutMs = Math.Clamp(config.StartTimeoutMs, 500, 20000),
                 InjectPsiAtKeyframes = true,
+                BridgeGaps = config.BridgeGaps,
                 Layout = new TsLayoutOptions
                 {
                     AccessibilityAudioLast = config.AccessibilityAudioLast,

@@ -43,7 +43,7 @@ Die `manifest.json` füllt der Release-Workflow selbst, siehe [Entwicklung](#ent
 ### Manuell
 
 1. Die Zip-Datei aus den [Releases](../../releases) herunterladen.
-2. In den Plugin-Ordner von Jellyfin entpacken, z. B. `/config/plugins/Init7 TV7_1.0.1.0/`.
+2. In den Plugin-Ordner von Jellyfin entpacken, z. B. `/config/plugins/Init7 TV7_1.0.2.0/`.
 3. Jellyfin neu starten.
 
 ## Einrichtung
@@ -73,7 +73,8 @@ Danach:
 | Empfang | Höchstens gehaltene Sender | 1 | Jeder gehaltene Sender belegt Bandbreite |
 | Empfang | Puffer pro Sender | 64 MB | Rund 20 s Full HD im Arbeitsspeicher |
 | Empfang | Empfangspuffer des Netzwerks | 8 MB | Begrenzt durch `net.core.rmem_max` |
-| Empfang | Neu verbinden nach | 5 s ohne Daten | Erneute IGMP-Anmeldung bei einem Ausfall |
+| Empfang | Neu verbinden nach | 2 s ohne Daten | Erneute IGMP-Anmeldung bei einem Ausfall, weitere Versuche frühestens nach 15 s |
+| Empfang | Empfangslücken überbrücken | an | Nach einem Ausfall weiter am nächsten Keyframe, Zeitstempel fortlaufend |
 | Empfang | Start am Keyframe | an | Sauberer Start ohne Bildfehler |
 | Ton | Audiodeskription und klare Sprache nach hinten | an | Normale Spur bleibt Standard |
 | Ton | Dolby Digital 5.1 vor Stereo | aus | |
@@ -113,6 +114,7 @@ Pro Multicast-Gruppe gibt es genau einen Empfänger, egal wie viele Geräte zusc
 - **„no multicast data arrived“** im Log: IGMP im Netz prüfen. Läuft Jellyfin im Host-Netzwerk? Hängt der Server an mehreren Netzen? Dann in den Einstellungen die Netzwerkschnittstelle eintragen.
 - **Init7-Freigabe rot**: Der Server erreicht die Init7-API nicht über die Init7-Leitung, z. B. wegen eines VPN oder einer anderen Route.
 - **Verluste > 0** auf der Statusseite: Pakete kommen schon beschädigt oder unvollständig an. Prüfe den Socket-Puffer (`net.core.rmem_max`), WLAN statt Kabel oder Switches ohne IGMP-Snooping.
+- **„no data from … joined the group again“** und **Lücken > 0**: Die Multicast-Daten blieben mitten im Schauen aus. Das Plugin überbrückt die Lücke, ein kurzes Stocken bleibt. Kommt es oft vor und jeweils rund 2 Sekunden nachdem ein anderer Sender verlassen wurde, verwirft wahrscheinlich ein Switch oder Router mit IGMP-Snooping zu viel. Dann im Switch „Fast Leave“/„Immediate Leave“ ausschalten, einen IGMP-Querier aktivieren oder testweise auf dem Server IGMPv2 erzwingen (`net.ipv4.conf.all.force_igmp_version` = `2` als Sysctl).
 - **Sprünge > 0**: Ein Leser, meist ffmpeg, war länger als die Puffergrösse zu langsam und wurde zum neuesten Keyframe vorgesetzt. Die Hardware-Transkodierung prüfen oder den Puffer vergrössern.
 - **Falsche Tonspur oder falsches Bildformat** nach einer Senderänderung: **Stream-Informationen löschen** drücken.
 - **Programmführer leer**: Im Log nach `Init7 TV7: guide updated, … programmes` suchen. Steht dort eine Warnung zu `epg/`, kann der Server die Init7-API nicht richtig lesen. Danach auf der Einstellungsseite **Sender und Programm neu laden** drücken.
@@ -124,14 +126,14 @@ Pro Multicast-Gruppe gibt es genau einen Empfänger, egal wie viele Geräte zusc
 ```bash
 dotnet build
 dotnet test
-python3 scripts/package.py --version 1.0.1   # baut dist/init7-tv7_1.0.1.0.zip
+python3 scripts/package.py --version 1.0.2   # baut dist/init7-tv7_1.0.2.0.zip
 ```
 
 **Release**: Den Eintrag in `CHANGELOG.md` ergänzen und einen Tag pushen:
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
 Der Workflow `Release` testet und baut dann das Plugin, hängt die Zip an das GitHub-Release und trägt die Version in `manifest.json` ein. Jellyfin findet sie darüber im Katalog. Ist der Hauptzweig geschützt, braucht der Workflow das Recht, `manifest.json` dorthin zu pushen.

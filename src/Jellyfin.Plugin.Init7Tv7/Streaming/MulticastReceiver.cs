@@ -21,7 +21,7 @@ public sealed class ReceiverOptions
     public int RingBufferBytes { get; set; } = 64 * 1024 * 1024;
 
     /// <summary>Gets or sets after how many milliseconds without data the group is joined again.</summary>
-    public int RejoinAfterMs { get; set; } = 5000;
+    public int RejoinAfterMs { get; set; } = 2000;
 
     /// <summary>Gets or sets the local interface address, or null for automatic.</summary>
     public IPAddress? InterfaceAddress { get; set; }
@@ -40,6 +40,12 @@ public sealed class MulticastReceiver : IDisposable
     private const int IpProtoIp = 0;
     private const int IpMulticastAll = 49; // Linux
 
+    // A silence this long is never normal: even radio channels send a datagram every ~50 ms.
+    private const int SilenceNoticeMs = 500;
+
+    // Leaving and joining again restarts the network's wait for the group, so further attempts are spaced out.
+    private const int RejoinRetryMs = 15000;
+
     private readonly ReceiverOptions _options;
     private readonly ILogger _logger;
     private readonly TaskCompletionSource<bool> _startedSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -55,6 +61,7 @@ public sealed class MulticastReceiver : IDisposable
     private long _joinedAtMs;
     private long _startLatencyMs = -1;
     private long _lastDataAtMs;
+    private long _lastGapMs;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MulticastReceiver"/> class.
@@ -115,6 +122,9 @@ public sealed class MulticastReceiver : IDisposable
 
     /// <summary>Gets how often the group was joined again.</summary>
     public int Rejoins => Volatile.Read(ref _rejoins);
+
+    /// <summary>Gets the length of the last silence in milliseconds.</summary>
+    public long LastGapMs => Interlocked.Read(ref _lastGapMs);
 
     /// <summary>Gets the output bitrate over the last second in bit/s.</summary>
     public long CurrentBitrate => Interlocked.Read(ref _currentBitrate);
@@ -346,7 +356,7 @@ public sealed class MulticastReceiver : IDisposable
         socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, option);
     }
 
-    private void Rejoin()
+    private void Rejoin(long silenceMs)
     {
         var socket = _socket;
         if (socket is null || !IsMulticast(Endpoint.Address))
@@ -367,7 +377,7 @@ public sealed class MulticastReceiver : IDisposable
 
             socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, option);
             Interlocked.Increment(ref _rejoins);
-            _logger.LogWarning("Init7 TV7: no data from {Endpoint} ({Name}), joined the group again", Endpoint, Name);
+            _logger.LogWarning("Init7 TV7: no data from {Endpoint} ({Name}) for {Silence} ms, joined the group again", Endpoint, Name, silenceMs);
         }
         catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
         {
@@ -380,7 +390,8 @@ public sealed class MulticastReceiver : IDisposable
         var datagram = new byte[65536];
         long windowStart = Environment.TickCount64;
         long windowPosition = 0;
-        long lastRejoin = 0;
+        long lastRejoin = -1;
+        bool hadData = false;
         try
         {
             while (!_stopping)
@@ -406,15 +417,32 @@ public sealed class MulticastReceiver : IDisposable
                 long now = Environment.TickCount64;
                 if (n > 0)
                 {
+                    long silence = now - _lastDataAtMs;
+                    if (hadData && silence >= SilenceNoticeMs)
+                    {
+                        Processor.NotifySilence();
+                        Interlocked.Exchange(ref _lastGapMs, silence);
+                        if (silence >= 1000)
+                        {
+                            _logger.LogInformation("Init7 TV7: data from {Endpoint} ({Name}) back after {Silence} ms", Endpoint, Name, silence);
+                        }
+                    }
+
+                    hadData = true;
+                    lastRejoin = -1;
                     _lastDataAtMs = now;
                     Interlocked.Increment(ref _datagrams);
                     Interlocked.Add(ref _bytesReceived, n);
                     Processor.Process(datagram.AsSpan(0, n));
                 }
-                else if (now - _lastDataAtMs > _options.RejoinAfterMs && now - lastRejoin > _options.RejoinAfterMs)
+                else if (hadData
+                    && now - _lastDataAtMs > _options.RejoinAfterMs
+                    && (lastRejoin < 0 || now - lastRejoin > RejoinRetryMs))
                 {
+                    // Only a group that delivered before is joined again; a slow first join is left alone,
+                    // since leaving would restart the network's wait.
                     lastRejoin = now;
-                    Rejoin();
+                    Rejoin(now - _lastDataAtMs);
                 }
 
                 if (now - windowStart >= 1000)

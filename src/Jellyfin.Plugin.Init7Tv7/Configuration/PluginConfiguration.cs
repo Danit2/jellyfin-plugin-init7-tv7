@@ -52,7 +52,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public int MaxWarmChannels { get; set; } = 1;
 
     /// <summary>Gets or sets after how many seconds without data the multicast group is joined again.</summary>
-    public int RejoinAfterSeconds { get; set; } = 5;
+    public int RejoinAfterSeconds { get; set; } = 2;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether reception gaps are bridged: the stream resumes at the next key frame
+    /// with continuous timestamps, so the player waits briefly instead of getting stuck at a jump.
+    /// </summary>
+    public bool BridgeGaps { get; set; } = true;
 
     /// <summary>Gets or sets the local IPv4 address of the network interface to join on (empty = automatic).</summary>
     public string MulticastInterface { get; set; } = string.Empty;

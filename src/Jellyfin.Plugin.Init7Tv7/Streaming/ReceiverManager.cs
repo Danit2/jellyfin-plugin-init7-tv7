@@ -39,6 +39,12 @@ public sealed class ReceiverStatus
     /// <summary>Gets or sets rejoins.</summary>
     public int Rejoins { get; set; }
 
+    /// <summary>Gets or sets the number of reception gaps with lost data.</summary>
+    public long Gaps { get; set; }
+
+    /// <summary>Gets or sets the seconds removed from the timeline to bridge gaps.</summary>
+    public double BridgedSeconds { get; set; }
+
     /// <summary>Gets or sets the time to the first key frame in ms.</summary>
     public long StartLatencyMs { get; set; }
 
@@ -187,6 +193,8 @@ public sealed class ReceiverManager : IDisposable
                     TransportErrors = Interlocked.Read(ref stats.TransportErrors),
                     ReaderSkips = r.ReaderSkips,
                     Rejoins = r.Rejoins,
+                    Gaps = Interlocked.Read(ref stats.Gaps),
+                    BridgedSeconds = Math.Round(Interlocked.Read(ref stats.BridgedMs) / 1000.0, 1),
                     StartLatencyMs = r.StartLatencyMs,
                     UptimeSeconds = (long)(DateTime.UtcNow - r.CreatedUtc).TotalSeconds,
                     Video = r.Processor.Fingerprint?.ToString() ?? layout?.VideoCodec ?? string.Empty,

@@ -109,7 +109,18 @@ public sealed class LiveTvSetupService : IHostedService
         }
 
         _logger.LogInformation("Init7 TV7: version {Version} started for the first time, the guide will be reloaded", version);
-        plugin.Configuration.LastStartedVersion = version;
+        var config = plugin.Configuration;
+
+        // Until 1.0.1 the group was joined again after 5 s; 2 s (with spaced retries) recovers sooner.
+        if (!Version.TryParse(config.LastStartedVersion, out var previous) || previous < new Version(1, 0, 2))
+        {
+            if (config.RejoinAfterSeconds == 5)
+            {
+                config.RejoinAfterSeconds = 2;
+            }
+        }
+
+        config.LastStartedVersion = version;
         plugin.SaveConfiguration();
         return true;
     }

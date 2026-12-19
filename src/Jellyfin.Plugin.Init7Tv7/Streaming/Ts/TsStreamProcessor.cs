@@ -44,6 +44,12 @@ public sealed class TsProcessorOptions
 
     /// <summary>Gets or sets how often the video sequence header is read again, in milliseconds.</summary>
     public int FingerprintIntervalMs { get; set; } = 30000;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether reception gaps are bridged: after a gap the timestamps of everything that
+    /// follows are shifted back by the gap, so players see a stream that paused instead of one that jumped.
+    /// </summary>
+    public bool BridgeGaps { get; set; } = true;
 }
 
 /// <summary>
@@ -82,6 +88,15 @@ public sealed class TsStats
 
     /// <summary>Times the stream layout had to change.</summary>
     public long LayoutChanges;
+
+    /// <summary>Reception gaps with lost data.</summary>
+    public long Gaps;
+
+    /// <summary>Milliseconds removed from the timeline to bridge gaps.</summary>
+    public long BridgedMs;
+
+    /// <summary>Packets dropped after a gap while waiting for the next key frame.</summary>
+    public long GapDroppedPackets;
 #pragma warning restore CA1051
 #pragma warning restore SA1401
 }
@@ -97,6 +112,8 @@ public sealed class TsStreamProcessor
     public const int PacketSize = 188;
 
     private const int NullPid = 0x1FFF;
+    private const long TimestampMask = (1L << 33) - 1;
+    private const long MaxBridgeTicks = 90000L * 600; // ten minutes
     private const int MaxPendingPackets = 6;
     private const int SniffLimit = 32 * 1024;
 
@@ -112,6 +129,8 @@ public sealed class TsStreamProcessor
     private readonly List<byte[]> _sections = new();
     private readonly List<byte[]> _pending = new();
     private readonly byte[] _sniff = new byte[SniffLimit];
+    private readonly long[] _lastTimestamp = new long[8192];
+    private readonly int[] _timestampStep = new int[8192];
 
     private int _partialLength;
     private int _pmtPid = -1;
@@ -135,6 +154,15 @@ public sealed class TsStreamProcessor
     private long _nextFingerprintAt;
     private VideoFingerprint? _fingerprint;
     private int _layoutGeneration;
+    private long _timestampOffset;
+    private bool _gapSuspected;
+    private int _suspectPackets;
+    private bool _resyncPending;
+    private bool _offsetPending;
+    private long _resyncSince;
+    private int _currentPid;
+    private bool _currentPusi;
+    private int _currentPayloadOffset;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TsStreamProcessor"/> class.
@@ -148,6 +176,7 @@ public sealed class TsStreamProcessor
         _options = options;
         _clockMs = clockMs ?? (() => Environment.TickCount64);
         Array.Fill(_lastCc, (sbyte)-1);
+        Array.Fill(_lastTimestamp, -1L);
     }
 
     /// <summary>Raised once, when the output starts.</summary>
@@ -170,6 +199,24 @@ public sealed class TsStreamProcessor
 
     /// <summary>Gets the number of layout changes after the first layout.</summary>
     public int LayoutGeneration => Volatile.Read(ref _layoutGeneration);
+
+    /// <summary>Gets the current timestamp shift in 90 kHz ticks.</summary>
+    public long TimestampOffset => _timestampOffset;
+
+    /// <summary>
+    /// Tells the processor that no data arrived for a while. Call it on the receiving thread, right before the
+    /// datagram that ended the silence. If the continuity counters then show lost packets, the output resumes at
+    /// the next key frame and, with <see cref="TsProcessorOptions.BridgeGaps"/>, the timeline is closed.
+    /// A silence without lost packets (the receiving thread was only late) changes nothing.
+    /// </summary>
+    public void NotifySilence()
+    {
+        if (_started)
+        {
+            _gapSuspected = true;
+            _suspectPackets = 0;
+        }
+    }
 
     /// <summary>
     /// Processes received bytes (one UDP datagram, RTP or raw TS).
@@ -304,6 +351,7 @@ public sealed class TsStreamProcessor
         }
 
         bool tracked = _forward[pid] || pid == 0 || pid == _pmtPid;
+        bool continuityBreak = false;
         if ((afc & 0x01) != 0)
         {
             int cc = p[3] & 0x0F;
@@ -318,6 +366,7 @@ public sealed class TsStreamProcessor
 
                 if (cc != ((last + 1) & 0x0F) && tracked)
                 {
+                    continuityBreak = true;
                     Stats.ContinuityErrors++;
                     if (pid == 0)
                     {
@@ -353,6 +402,15 @@ public sealed class TsStreamProcessor
             return;
         }
 
+        if (_started && !AfterGap(pid, pusi, randomAccess, (afc & 0x01) != 0, continuityBreak, payload))
+        {
+            return;
+        }
+
+        _currentPid = pid;
+        _currentPusi = pusi;
+        _currentPayloadOffset = payloadOffset;
+
         if (pid == _videoPid)
         {
             HandleVideo(p, pusi, randomAccess, payload);
@@ -361,8 +419,214 @@ public sealed class TsStreamProcessor
 
         if (_started)
         {
-            Write(p);
+            WriteEs(p);
         }
+    }
+
+    /// <summary>
+    /// Handles the packets right after a silence. Returns false for packets to drop.
+    /// </summary>
+    private bool AfterGap(int pid, bool pusi, bool randomAccess, bool hasPayload, bool continuityBreak, ReadOnlySpan<byte> payload)
+    {
+        if (_gapSuspected)
+        {
+            // Packets were lost if a continuity counter jumps or a timestamp jumps ahead. The counter alone can match
+            // by chance (it only has 16 values), so the first timestamp of the main stream decides as well.
+            bool lost = hasPayload && continuityBreak;
+            bool intact = false;
+            if (!lost && pusi)
+            {
+                long ts = PesTimestamp(payload);
+                if (ts >= 0 && _lastTimestamp[pid] >= 0)
+                {
+                    long expected = (_lastTimestamp[pid] + _timestampStep[pid]) & TimestampMask;
+                    long jump = SignedDiff((ts - _timestampOffset) & TimestampMask, expected);
+                    if (jump is > 27000 or < -27000)
+                    {
+                        lost = true;
+                    }
+                    else if (pid == _videoPid || _videoPid < 0)
+                    {
+                        intact = true;
+                    }
+                }
+            }
+
+            if (lost)
+            {
+                _gapSuspected = false;
+                Stats.Gaps++;
+                _resyncPending = _videoPid >= 0;
+                _offsetPending = _options.BridgeGaps;
+                _resyncSince = _clockMs();
+                _scanPacketsLeft = 0;
+                _sniffLength = -1;
+                _patAssembler.Reset();
+                _pmtAssembler.Reset();
+            }
+            else if (intact || ++_suspectPackets > 5000)
+            {
+                _gapSuspected = false;
+            }
+        }
+
+        if (!_resyncPending)
+        {
+            return true;
+        }
+
+        if (pid == _videoPid && pusi && (randomAccess || ContainsKeyframe(payload, pesStart: true)))
+        {
+            _resyncPending = false;
+            return true;
+        }
+
+        if (_clockMs() - _resyncSince > _options.StartTimeoutMs)
+        {
+            _resyncPending = false;
+            return true;
+        }
+
+        Stats.GapDroppedPackets++;
+        return false;
+    }
+
+    /// <summary>
+    /// Writes a packet of an elementary stream: shifts PCR, PTS and DTS by the bridged gaps and remembers the
+    /// last timestamp of the stream.
+    /// </summary>
+    private void WriteEs(ReadOnlySpan<byte> p)
+    {
+        int pid = _currentPid;
+        int payloadOffset = _currentPayloadOffset;
+        long pts = -1;
+        long dts = -1;
+        int ptsAt = -1;
+        int dtsAt = -1;
+        if (_currentPusi && payloadOffset + 14 <= PacketSize && p[payloadOffset] == 0 && p[payloadOffset + 1] == 0 && p[payloadOffset + 2] == 1 && HasPesTimestamps(p[payloadOffset + 3]))
+        {
+            int flags = (p[payloadOffset + 7] >> 6) & 0x03;
+            if (flags >= 2)
+            {
+                ptsAt = payloadOffset + 9;
+                pts = ReadTimestamp(p.Slice(ptsAt));
+                if (flags == 3 && payloadOffset + 19 <= PacketSize)
+                {
+                    dtsAt = payloadOffset + 14;
+                    dts = ReadTimestamp(p.Slice(dtsAt));
+                }
+            }
+        }
+
+        long anchor = dts >= 0 ? dts : pts;
+        if (_offsetPending && anchor >= 0 && _lastTimestamp[pid] >= 0)
+        {
+            // Close the timeline: this stream continues one step after its last timestamp before the gap.
+            _offsetPending = false;
+            long expected = (_lastTimestamp[pid] + _timestampStep[pid]) & TimestampMask;
+            long current = (anchor - _timestampOffset) & TimestampMask;
+            long extra = SignedDiff(current, expected);
+            if (extra > 900 && extra < MaxBridgeTicks)
+            {
+                _timestampOffset = (_timestampOffset + extra) & TimestampMask;
+                Stats.BridgedMs += extra / 90;
+            }
+        }
+
+        bool hasPcr = (p[3] & 0x20) != 0 && p[4] >= 7 && (p[5] & 0x10) != 0;
+        if (_timestampOffset == 0 || (ptsAt < 0 && !hasPcr))
+        {
+            Remember(pid, anchor);
+            Write(p);
+            return;
+        }
+
+        Span<byte> copy = stackalloc byte[PacketSize];
+        p.CopyTo(copy);
+        if (hasPcr)
+        {
+            long pcrBase = ((long)copy[6] << 25) | ((long)copy[7] << 17) | ((long)copy[8] << 9) | ((long)copy[9] << 1) | ((long)copy[10] >> 7);
+            pcrBase = (pcrBase - _timestampOffset) & TimestampMask;
+            copy[6] = (byte)(pcrBase >> 25);
+            copy[7] = (byte)(pcrBase >> 17);
+            copy[8] = (byte)(pcrBase >> 9);
+            copy[9] = (byte)(pcrBase >> 1);
+            copy[10] = (byte)(((pcrBase & 1) << 7) | (copy[10] & 0x7F));
+        }
+
+        if (ptsAt >= 0)
+        {
+            WriteTimestamp(copy.Slice(ptsAt), (pts - _timestampOffset) & TimestampMask);
+        }
+
+        if (dtsAt >= 0)
+        {
+            WriteTimestamp(copy.Slice(dtsAt), (dts - _timestampOffset) & TimestampMask);
+        }
+
+        Remember(pid, anchor);
+        Write(copy);
+    }
+
+    private void Remember(int pid, long anchor)
+    {
+        if (anchor < 0)
+        {
+            return;
+        }
+
+        long shifted = (anchor - _timestampOffset) & TimestampMask;
+        long last = _lastTimestamp[pid];
+        if (last >= 0)
+        {
+            long step = SignedDiff(shifted, last);
+            if (step is > 0 and < 90000)
+            {
+                _timestampStep[pid] = (int)step;
+            }
+        }
+
+        _lastTimestamp[pid] = shifted;
+    }
+
+    /// <summary>
+    /// Reads the DTS, or else the PTS, of a payload that starts a PES packet; -1 if there is none.
+    /// </summary>
+    private static long PesTimestamp(ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length < 14 || payload[0] != 0 || payload[1] != 0 || payload[2] != 1 || !HasPesTimestamps(payload[3]))
+        {
+            return -1;
+        }
+
+        int flags = (payload[7] >> 6) & 0x03;
+        if (flags == 3 && payload.Length >= 19)
+        {
+            return ReadTimestamp(payload.Slice(14));
+        }
+
+        return flags >= 2 ? ReadTimestamp(payload.Slice(9)) : -1;
+    }
+
+    private static bool HasPesTimestamps(byte streamId)
+        => streamId is not (0xBC or 0xBE or 0xBF or 0xF0 or 0xF1 or 0xF2 or 0xF8 or 0xFF);
+
+    private static long SignedDiff(long a, long b)
+    {
+        long d = (a - b) & TimestampMask;
+        return d > (TimestampMask >> 1) ? d - (TimestampMask + 1) : d;
+    }
+
+    private static long ReadTimestamp(ReadOnlySpan<byte> b)
+        => (((long)(b[0] >> 1) & 0x07) << 30) | ((long)b[1] << 22) | (((long)b[2] >> 1) << 15) | ((long)b[3] << 7) | ((long)b[4] >> 1);
+
+    private static void WriteTimestamp(Span<byte> b, long value)
+    {
+        b[0] = (byte)((b[0] & 0xF0) | (int)((value >> 29) & 0x0E) | 0x01);
+        b[1] = (byte)(value >> 22);
+        b[2] = (byte)(((value >> 14) & 0xFE) | 0x01);
+        b[3] = (byte)(value >> 7);
+        b[4] = (byte)(((value << 1) & 0xFE) | 0x01);
     }
 
     private void HandlePat(bool pusi, ReadOnlySpan<byte> payload)
@@ -490,7 +754,7 @@ public sealed class TsStreamProcessor
                     _pending.Clear();
                     _pendingActive = false;
                     Start();
-                    Write(p);
+                    WriteEs(p);
                     if (keyframe)
                     {
                         BeginSniff(payload, pesStart: true);
@@ -509,14 +773,14 @@ public sealed class TsStreamProcessor
             if (keyframe)
             {
                 MarkKeyframe();
-                Write(p);
+                WriteEs(p);
                 BeginSniff(payload, pesStart: true);
                 return;
             }
 
             _scanPacketsLeft = 3;
             _scanCandidate = _lastPsiPos;
-            Write(p);
+            WriteEs(p);
             return;
         }
 
@@ -561,13 +825,13 @@ public sealed class TsStreamProcessor
                 }
 
                 BeginSniff(payload, pesStart: false);
-                Write(p);
+                WriteEs(p);
                 return;
             }
         }
 
         AppendSniff(payload);
-        Write(p);
+        WriteEs(p);
     }
 
     private void Start()

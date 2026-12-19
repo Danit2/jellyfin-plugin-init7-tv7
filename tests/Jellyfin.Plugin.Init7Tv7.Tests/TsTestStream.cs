@@ -131,7 +131,7 @@ internal sealed class TsTestStream
         Packets.Add(p);
     }
 
-    public void AddVideoFrame(bool keyframe, bool randomAccessFlag, int size = 900)
+    public void AddVideoFrame(bool keyframe, bool randomAccessFlag, int size = 900, long? pts = null, long? pcr = null)
     {
         var es = new List<byte> { 0, 0, 0, 1, 0x09, 0xF0 }; // AUD
         if (keyframe)
@@ -151,7 +151,7 @@ internal sealed class TsTestStream
             es.Add(0x5A);
         }
 
-        AddPes(VideoPid, 0xE0, es.ToArray(), randomAccessFlag);
+        AddPes(VideoPid, 0xE0, es.ToArray(), randomAccessFlag, pts, pcr);
     }
 
     public void AddAudioFrame(int pid, int size = 400)
@@ -160,9 +160,21 @@ internal sealed class TsTestStream
         AddPes(pid, 0xC0, es, false);
     }
 
-    public void AddPes(int pid, byte streamId, byte[] es, bool randomAccessFlag)
+    public void AddPes(int pid, byte streamId, byte[] es, bool randomAccessFlag, long? pts = null, long? pcr = null)
     {
-        var pes = new List<byte> { 0, 0, 1, streamId, 0, 0, 0x80, 0x00, 0x00 };
+        var pes = new List<byte> { 0, 0, 1, streamId, 0, 0, 0x80 };
+        if (pts is long t)
+        {
+            pes.Add(0x80);
+            pes.Add(5);
+            pes.AddRange(EncodeTimestamp(0x20, t));
+        }
+        else
+        {
+            pes.Add(0x00);
+            pes.Add(0x00);
+        }
+
         pes.AddRange(es);
         var data = pes.ToArray();
         int offset = 0;
@@ -175,20 +187,33 @@ internal sealed class TsTestStream
             p[2] = (byte)pid;
             int cc = NextCc(pid);
             int remaining = data.Length - offset;
-            bool needAf = (first && randomAccessFlag) || remaining < 184;
+            bool withPcr = first && pcr is not null;
+            bool withRa = first && randomAccessFlag;
+            int minAf = withPcr ? 7 : (withRa ? 1 : 0);
+            bool needAf = minAf > 0 || remaining < 184;
             int pos = 4;
             if (needAf)
             {
-                int payloadSpace = Math.Min(remaining, 182);
-                int afLength = 183 - payloadSpace; // bytes after the length byte
+                int afLength = remaining < 183 - minAf ? 183 - remaining : minAf; // bytes after the length byte
                 p[3] = (byte)(0x30 | cc);
                 p[4] = (byte)afLength;
                 if (afLength > 0)
                 {
-                    p[5] = (byte)(first && randomAccessFlag ? 0x40 : 0x00);
+                    p[5] = (byte)((withRa ? 0x40 : 0x00) | (withPcr ? 0x10 : 0x00));
                     for (int i = 6; i < 5 + afLength; i++)
                     {
                         p[i] = 0xFF;
+                    }
+
+                    if (withPcr)
+                    {
+                        long b = pcr!.Value;
+                        p[6] = (byte)(b >> 25);
+                        p[7] = (byte)(b >> 17);
+                        p[8] = (byte)(b >> 9);
+                        p[9] = (byte)(b >> 1);
+                        p[10] = (byte)(((b & 1) << 7) | 0x7E);
+                        p[11] = 0;
                     }
                 }
 
@@ -206,6 +231,47 @@ internal sealed class TsTestStream
             Packets.Add(p);
         }
     }
+
+    public static byte[] EncodeTimestamp(int prefix, long value)
+        => new[]
+        {
+            (byte)(prefix | (int)((value >> 29) & 0x0E) | 0x01),
+            (byte)(value >> 22),
+            (byte)(((value >> 14) & 0xFE) | 0x01),
+            (byte)(value >> 7),
+            (byte)(((value << 1) & 0xFE) | 0x01),
+        };
+
+    public static long DecodeTimestamp(ReadOnlySpan<byte> b)
+        => (((long)(b[0] >> 1) & 0x07) << 30) | ((long)b[1] << 22) | (((long)b[2] >> 1) << 15) | ((long)b[3] << 7) | ((long)b[4] >> 1);
+
+    /// <summary>
+    /// A stream with PCR, PTS and a key frame every <paramref name="gop"/> frames at 25 fps. <see cref="FrameStarts"/>
+    /// holds the index of the first packet of every frame.
+    /// </summary>
+    public static TsTestStream Timed(int frames, int gop, long startPts)
+    {
+        var s = new TsTestStream { IncludeAudioDescription = false };
+        for (int f = 0; f < frames; f++)
+        {
+            s.FrameStarts.Add(s.Packets.Count);
+            if (f % 4 == 0)
+            {
+                s.AddPat();
+                s.AddPmt(withScte: false);
+            }
+
+            long pts = startPts + (f * 3600L);
+            bool key = f % gop == 0;
+            s.AddVideoFrame(key, key, pts: pts, pcr: pts - 45000);
+            s.AddPes(Mp2Pid, 0xC0, Enumerable.Repeat((byte)0x33, 400).ToArray(), false, pts);
+            s.AddPes(Ac3Pid, 0xBD, Enumerable.Repeat((byte)0x44, 300).ToArray(), false, pts);
+        }
+
+        return s;
+    }
+
+    public List<int> FrameStarts { get; } = new();
 
     /// <summary>
     /// A typical stream: PAT/PMT, then frames with a key frame every <paramref name="gop"/> frames and audio in between.
